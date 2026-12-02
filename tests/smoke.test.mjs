@@ -8,6 +8,7 @@ import { CHARACTERS, getCharacterById } from "../public/js/characters.js";
 import { MAP_DATA, MAPS } from "../public/js/map.js";
 import { WEAPONS, createWeaponEntity } from "../public/js/weapons.js";
 import { PHYS, createRoundState, segmentIntersectsRect, stepRound } from "../public/js/physics.js";
+import { VIEW_HEIGHT, VIEW_WIDTH, createCameraState, stepCamera } from "../public/js/renderer.js";
 
 function waitForMessage(ws, predicate) {
   return new Promise((resolve, reject) => {
@@ -638,5 +639,35 @@ test("Armor pickup absorbs lethal shotgun blast and grants brief i-frames, crouc
     }
     assert.equal(p2.dead, false, "Los perdigones de escopeta no deben alcanzar 320px");
     assert.equal(state.projectiles.length, 0, "Los perdigones deben disiparse tras su alcance maximo");
+  }
+
+  // 6. Camara dinamica en Mapa 2 hace zoom-in cuando jugadores estan cerca y respeta limites
+  {
+    const state = createRoundState(
+      [
+        { slotIndex: 1, charId: "andres" },
+        { slotIndex: 2, charId: "dilan" },
+      ],
+      MAPS.terraza_medallo,
+      () => 0.5
+    );
+    const cam = createCameraState(MAPS.terraza_medallo);
+    // Jugadores cerca del centro de Terraza Medallo
+    state.players[0].x = 600;
+    state.players[0].y = 562;
+    state.players[1].x = 680;
+    state.players[1].y = 562;
+    stepCamera(cam, state, true);
+    assert.ok(cam.zoom > 1.15, "Camara debe acercarse (>1.15x) cuando pelean de cerca en Mapa 2");
+    const visHalfW = VIEW_WIDTH / (2 * cam.zoom);
+    const visHalfH = VIEW_HEIGHT / (2 * cam.zoom);
+    assert.ok(cam.x >= visHalfW && cam.x <= MAPS.terraza_medallo.width - visHalfW);
+    assert.ok(cam.y >= visHalfH && cam.y <= MAPS.terraza_medallo.height - visHalfH);
+
+    // Jugadores en esquinas opuestas -> hace zoom-out sin salirse del mapa
+    state.players[0].x = 80;
+    state.players[1].x = 1200;
+    stepCamera(cam, state, true);
+    assert.ok(cam.zoom >= 0.75 && cam.zoom < 0.9, "Camara debe alejarse suavemente si estan en extremos opuestos");
   }
 });

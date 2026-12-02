@@ -1,6 +1,79 @@
-// Renderizador 2D dinamico (960x540 o 1280x720) para Plaza Chimba y Terraza Medallo.
+// Renderizador 2D con camara dinamica (viewport 960x540 con zoom/paneo suave en mapas grandes).
 import { PLAYER_SLOT_COLORS, drawAccessoryProp, drawCharacterSprite } from "./characters.js";
 import { WEAPONS, drawArmorSprite, drawWeaponSprite } from "./weapons.js";
+
+export const VIEW_WIDTH = 960;
+export const VIEW_HEIGHT = 540;
+
+export function createCameraState(map) {
+  const mapW = map?.width || VIEW_WIDTH;
+  const mapH = map?.height || VIEW_HEIGHT;
+  const minZoom = Math.max(VIEW_WIDTH / mapW, VIEW_HEIGHT / mapH);
+  return {
+    x: mapW / 2,
+    y: mapH / 2,
+    zoom: minZoom,
+    minZoom,
+    maxZoom: mapW > VIEW_WIDTH ? 1.26 : 1.0,
+  };
+}
+
+export function stepCamera(camera, state, instant = false) {
+  const mapW = state.map.width || VIEW_WIDTH;
+  const mapH = state.map.height || VIEW_HEIGHT;
+  const minZoom = Math.max(VIEW_WIDTH / mapW, VIEW_HEIGHT / mapH);
+  const maxZoom = mapW > VIEW_WIDTH ? 1.26 : 1.0;
+
+  const targets = state.players.filter((p) => !p.dead);
+  const pool = targets.length > 0 ? targets : state.players;
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+
+  for (const p of pool) {
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    const cy = p.y - 18;
+    if (cy < minY) minY = cy;
+    if (cy > maxY) maxY = cy;
+  }
+
+  if (!Number.isFinite(minX)) {
+    minX = mapW / 2;
+    maxX = mapW / 2;
+    minY = mapH / 2;
+    maxY = mapH / 2;
+  }
+
+  const padX = 210;
+  const padY = 160;
+  const spanX = Math.max(360, (maxX - minX) + padX);
+  const spanY = Math.max(220, (maxY - minY) + padY);
+  const desiredZoom = Math.max(
+    minZoom,
+    Math.min(maxZoom, Math.min(VIEW_WIDTH / spanX, VIEW_HEIGHT / spanY))
+  );
+
+  const smooth = instant ? 1 : 0.1;
+  camera.zoom += (desiredZoom - camera.zoom) * smooth;
+
+  const visW = VIEW_WIDTH / camera.zoom;
+  const visH = VIEW_HEIGHT / camera.zoom;
+  const halfW = visW / 2;
+  const halfH = visH / 2;
+
+  const rawX = (minX + maxX) / 2;
+  const rawY = (minY + maxY) / 2;
+  const clampedX = Math.max(halfW, Math.min(mapW - halfW, rawX));
+  const clampedY = Math.max(halfH, Math.min(mapH - halfH, rawY));
+
+  camera.x += (clampedX - camera.x) * (instant ? 1 : 0.14);
+  camera.y += (clampedY - camera.y) * (instant ? 1 : 0.14);
+  camera.x = Math.max(halfW, Math.min(mapW - halfW, camera.x));
+  camera.y = Math.max(halfH, Math.min(mapH - halfH, camera.y));
+}
 
 const SKY_STARS = Array.from({ length: 36 }, (_, i) => ({
   u: ((i * 137) % 1000) / 1000,
@@ -288,17 +361,17 @@ function drawProjectiles(ctx, state) {
 }
 
 function drawHud(ctx, state, matchWins, targetWins) {
-  const mapW = state.map.width || 960;
+  const viewW = VIEW_WIDTH;
   const count = state.players.length;
   const cardW = 208;
   const gap = 12;
   const totalW = count * cardW + (count - 1) * gap;
-  const startX = (mapW - totalW) / 2;
+  const startX = (viewW - totalW) / 2;
 
   for (let i = 0; i < count; i++) {
     const p = state.players[i];
     const cx = startX + i * (cardW + gap);
-    const cy = 28;
+    const cy = 14;
     const slotColor = PLAYER_SLOT_COLORS[p.slotIndex - 1] || "#e4e4e7";
     const wins = matchWins[p.slotIndex] || 0;
 
@@ -357,23 +430,26 @@ function drawHud(ctx, state, matchWins, targetWins) {
     state.feed.forEach((item, idx) => {
       ctx.globalAlpha = Math.min(1, item.ticks / 40);
       ctx.fillStyle = item.color || "#f4f4f5";
-      ctx.fillText(item.text, mapW - 38, 86 + idx * 14);
+      ctx.fillText(item.text, viewW - 20, 72 + idx * 14);
     });
     ctx.restore();
   }
 }
 
-export function renderArena(ctx, state, matchWins, targetWins, bannerText) {
-  const mapW = state.map.width || 960;
-  const mapH = state.map.height || 540;
+export function renderArena(ctx, state, matchWins, targetWins, bannerText, camera) {
+  const mapW = state.map.width || VIEW_WIDTH;
+  const cam = camera || createCameraState(state.map);
 
   ctx.save();
+  ctx.clearRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
 
-  if (state.screenShake > 0.2) {
-    const sx = (Math.random() - 0.5) * state.screenShake * 2;
-    const sy = (Math.random() - 0.5) * state.screenShake * 2;
-    ctx.translate(sx, sy);
-  }
+  const shakeX = state.screenShake > 0.2 ? (Math.random() - 0.5) * state.screenShake * 2 : 0;
+  const shakeY = state.screenShake > 0.2 ? (Math.random() - 0.5) * state.screenShake * 2 : 0;
+
+  ctx.save();
+  ctx.translate(VIEW_WIDTH / 2 + shakeX, VIEW_HEIGHT / 2 + shakeY);
+  ctx.scale(cam.zoom, cam.zoom);
+  ctx.translate(-cam.x, -cam.y);
 
   drawBackground(ctx, state.map, state.tick);
   drawMap(ctx, state);
@@ -393,13 +469,19 @@ export function renderArena(ctx, state, matchWins, targetWins, bannerText) {
     drawArmorSprite(ctx, arm.x, arm.y + bob, state.tick);
   }
 
-  // Armas en el suelo
+  // Armas en el suelo con halo suave para distinguirlas rapido
   for (const w of state.weaponsOnGround) {
     const bob = w.throwActive ? 0 : Math.sin(state.tick * 0.1 + w.x) * 2;
-    ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+    const def = WEAPONS[w.weaponId];
+    ctx.fillStyle = "rgba(250, 204, 21, 0.16)";
     ctx.beginPath();
-    ctx.ellipse(w.x, w.y + 4, 11, 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(w.x, w.y + 4, 13, 4, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = def?.color || "rgba(255,255,255,0.28)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(w.x, w.y + 4, 13, 4, 0, 0, Math.PI * 2);
+    ctx.stroke();
     drawWeaponSprite(ctx, w.weaponId, w.x, w.y - 2 + bob, w.dir, w.angle, 0);
   }
 
@@ -533,16 +615,19 @@ export function renderArena(ctx, state, matchWins, targetWins, bannerText) {
   }
   ctx.globalAlpha = 1;
 
+  // Cerrar transformacion de camara antes de dibujar HUD y banners fijos
+  ctx.restore();
+
   drawHud(ctx, state, matchWins, targetWins);
 
   if (bannerText) {
     ctx.save();
     ctx.fillStyle = "rgba(9, 9, 11, 0.74)";
-    ctx.fillRect(0, mapH / 2 - 42, mapW, 84);
+    ctx.fillRect(0, VIEW_HEIGHT / 2 - 42, VIEW_WIDTH, 84);
     ctx.fillStyle = "#fde047";
     ctx.font = "900 32px system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(bannerText, mapW / 2, mapH / 2 + 10);
+    ctx.fillText(bannerText, VIEW_WIDTH / 2, VIEW_HEIGHT / 2 + 10);
     ctx.restore();
   }
 

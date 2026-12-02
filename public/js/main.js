@@ -4,7 +4,7 @@ import { audio } from "./audio.js";
 import { InputManager } from "./input.js";
 import { createRoundState, stepRound } from "./physics.js";
 import { createBotBrains, computeBotInput } from "./bot.js";
-import { renderArena } from "./renderer.js";
+import { VIEW_HEIGHT, VIEW_WIDTH, createCameraState, renderArena, stepCamera } from "./renderer.js";
 
 window.PatoAudio = audio;
 
@@ -44,6 +44,7 @@ const slots = [
 let matchWins = { 1: 0, 2: 0, 3: 0, 4: 0 };
 let matchStats = { 1: { kos: 0, shots: 0, gritos: 0, thrownHits: 0 }, 2: { kos: 0, shots: 0, gritos: 0, thrownHits: 0 }, 3: { kos: 0, shots: 0, gritos: 0, thrownHits: 0 }, 4: { kos: 0, shots: 0, gritos: 0, thrownHits: 0 } };
 let roundState = null;
+let cameraState = null;
 let botBrains = new Map();
 let introTicks = 0;
 let postRoundTicks = 0;
@@ -323,12 +324,14 @@ function beginRound() {
     isBot: s.mode === "bot",
   }));
   const map = getMapById(selectedMapId);
-  arenaCanvas.width = map.width;
-  arenaCanvas.height = map.height;
+  arenaCanvas.width = VIEW_WIDTH;
+  arenaCanvas.height = VIEW_HEIGHT;
   const mapLabel = document.getElementById("arena-map-label");
   if (mapLabel) mapLabel.textContent = map.name;
 
   roundState = createRoundState(active, map);
+  cameraState = createCameraState(map);
+  stepCamera(cameraState, roundState, true);
   botBrains = createBotBrains(roundState.players);
   introTicks = 42;
   postRoundTicks = 0;
@@ -562,6 +565,7 @@ function gameLoop(now) {
         }
 
         stepRound(roundState, snapshot);
+        if (cameraState) stepCamera(cameraState, roundState);
         processSoundEvents(roundState.events);
 
         if (roundState.roundEnded) {
@@ -601,7 +605,8 @@ function gameLoop(now) {
       roundState,
       matchWins,
       targetWins,
-      paused ? "PAUSA" : roundBannerText
+      paused ? "PAUSA" : roundBannerText,
+      cameraState
     );
   }
 
