@@ -63,7 +63,15 @@ function createSlotBuffer() {
     prevHeld[a] = false;
     pendingTap[a] = false;
   }
-  return { heldKb, heldPhone, heldPad, prevHeld, pendingTap };
+  return {
+    heldKb,
+    heldPhone,
+    heldPad,
+    prevHeld,
+    pendingTap,
+    phoneAxisX: 0,
+    phoneAxisY: 0,
+  };
 }
 
 export class InputManager {
@@ -164,9 +172,18 @@ export class InputManager {
     }
   }
 
+  handlePhoneAxis(slot, x, y) {
+    const s = this.slots[slot];
+    if (!s) return;
+    s.phoneAxisX = Math.max(-1, Math.min(1, Number(x) || 0));
+    s.phoneAxisY = Math.max(-1, Math.min(1, Number(y) || 0));
+  }
+
   clearPhoneSlot(slot) {
     const s = this.slots[slot];
     if (!s) return;
+    s.phoneAxisX = 0;
+    s.phoneAxisY = 0;
     for (const a of ACTIONS) {
       s.heldPhone[a] = false;
     }
@@ -219,9 +236,17 @@ export class InputManager {
         buf.pendingTap[a] = false;
       }
 
+      let moveX = (held.right ? 1 : 0) - (held.left ? 1 : 0);
+      if (!buf.heldKb.left && !buf.heldKb.right && !buf.heldPad.left && !buf.heldPad.right) {
+        if (Math.abs(buf.phoneAxisX) >= 0.24) {
+          moveX = buf.phoneAxisX;
+        }
+      }
+
       result[slot] = {
         left: held.left,
         right: held.right,
+        moveX,
         up: held.up,
         down: held.down,
         jumpHeld: held.jump,

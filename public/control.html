@@ -177,76 +177,88 @@
       padding: 4px 0;
     }
 
-    /* D-PAD */
-    .dpad-well {
+    /* VIRTUAL JOYSTICK */
+    .joy-well {
+      position: relative;
       width: 184px;
       height: 184px;
       border-radius: 50%;
-      background: radial-gradient(circle, #101014 0%, #1b1b21 100%);
-      box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.85), 0 1px 0 rgba(255, 255, 255, 0.06);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 12px;
-      flex-shrink: 0;
-    }
-
-    .dpad-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      grid-template-rows: repeat(3, 1fr);
-      gap: 5px;
-      width: 100%;
-      height: 100%;
-    }
-
-    .dpad-btn {
-      background: linear-gradient(180deg, #32323a 0%, #232329 100%);
+      background: radial-gradient(circle at center, #141419 0%, #0d0d11 65%, #1d1d24 100%);
       border: 1px solid rgba(255, 255, 255, 0.08);
-      box-shadow: 0 4px 0 #101013, 0 6px 10px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-      color: #a1a1aa;
+      box-shadow: inset 0 6px 16px rgba(0, 0, 0, 0.88), 0 1px 0 rgba(255, 255, 255, 0.06);
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: transform 0.04s ease, background 0.08s ease, color 0.08s ease;
+      flex-shrink: 0;
       touch-action: none;
-      cursor: pointer;
+      cursor: grab;
     }
 
-    .dpad-btn svg {
-      width: 26px;
-      height: 26px;
+    .joy-well.is-active {
+      border-color: rgba(56, 189, 248, 0.45);
+      box-shadow: inset 0 6px 16px rgba(0, 0, 0, 0.88), 0 0 18px rgba(56, 189, 248, 0.22);
+      cursor: grabbing;
+    }
+
+    .joy-ring {
+      position: absolute;
+      inset: 22px;
+      border-radius: 50%;
+      border: 1px dashed rgba(255, 255, 255, 0.1);
       pointer-events: none;
     }
 
-    .dpad-btn.up { border-radius: 12px 12px 0 0; }
-    .dpad-btn.down { border-radius: 0 0 12px 12px; }
-    .dpad-btn.left { border-radius: 12px 0 0 12px; }
-    .dpad-btn.right { border-radius: 0 12px 12px 0; }
-
-    .dpad-center {
-      background: #232329;
-      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.6);
+    .joy-tick {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      color: #52525b;
       display: flex;
       align-items: center;
       justify-content: center;
+      pointer-events: none;
+      transition: color 0.08s ease, transform 0.08s ease;
     }
 
-    .dpad-center i {
-      width: 13px;
-      height: 13px;
-      border-radius: 50%;
-      background: rgba(39, 39, 44, 0.95);
-      border: 1px solid rgba(63, 63, 72, 0.5);
-      display: block;
-    }
-
-    .dpad-btn.is-pressed {
-      transform: translateY(3px) scale(0.96);
-      background: linear-gradient(180deg, #27272e 0%, #1d1d22 100%);
-      box-shadow: 0 1px 0 #101013, 0 0 14px rgba(56, 189, 248, 0.4), inset 0 1px 2px rgba(0, 0, 0, 0.4);
-      border-color: rgba(56, 189, 248, 0.6);
+    .joy-tick.active {
       color: var(--accent-dpad);
+      transform: scale(1.15);
+    }
+
+    .joy-tick.up { top: 8px; left: 50%; margin-left: -9px; }
+    .joy-tick.down { bottom: 8px; left: 50%; margin-left: -9px; }
+    .joy-tick.left { left: 8px; top: 50%; margin-top: -9px; }
+    .joy-tick.right { right: 8px; top: 50%; margin-top: -9px; }
+
+    .joy-knob {
+      position: relative;
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #44444f 0%, #27272e 65%, #1a1a20 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.72), inset 0 1px 2px rgba(255, 255, 255, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      transition: transform 0.09s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.08s ease;
+      will-change: transform;
+    }
+
+    .joy-well.is-active .joy-knob {
+      transition: none;
+      border-color: rgba(56, 189, 248, 0.7);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.75), 0 0 16px rgba(56, 189, 248, 0.35), inset 0 1px 2px rgba(255, 255, 255, 0.28);
+    }
+
+    .joy-knob-cap {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #18181f 0%, #26262f 100%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.7);
     }
 
     /* ACTION CLUSTER: A (Saltar), B (Disparar), X (Agarrar/Tirar) */
@@ -388,7 +400,9 @@
 
     @media (max-width: 480px) {
       .gamepad-deck { padding: 12px; gap: 10px; }
-      .dpad-well { width: 156px; height: 156px; padding: 9px; }
+      .joy-well { width: 156px; height: 156px; }
+      .joy-knob { width: 64px; height: 64px; }
+      .joy-knob-cap { width: 28px; height: 28px; }
       .action-cluster { width: 184px; height: 162px; }
       .action-btn { width: 64px; height: 64px; }
       .action-btn[data-control="X"] { left: 60px; top: 10px; }
@@ -438,27 +452,23 @@
     </header>
 
     <div class="pad-main">
-      <div class="dpad-well">
-        <div class="dpad-grid">
-          <div></div>
-          <button type="button" class="dpad-btn up" data-control="UP" aria-label="Arriba">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 6l-7 8h14l-7-8z"></path></svg>
-          </button>
-          <div></div>
-
-          <button type="button" class="dpad-btn left" data-control="LEFT" aria-label="Izquierda">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 12l8-7v14l-8-7z"></path></svg>
-          </button>
-          <div class="dpad-center"><i></i></div>
-          <button type="button" class="dpad-btn right" data-control="RIGHT" aria-label="Derecha">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 12l-8 7V5l8 7z"></path></svg>
-          </button>
-
-          <div></div>
-          <button type="button" class="dpad-btn down" data-control="DOWN" aria-label="Abajo">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 18l7-8H5l7 8z"></path></svg>
-          </button>
-          <div></div>
+      <!-- JOYSTICK VIRTUAL -->
+      <div class="joy-well" id="joystick" role="application" aria-label="Joystick de movimiento">
+        <div class="joy-ring"></div>
+        <div class="joy-tick up" data-tick="UP">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 7l-6 7h12l-6-7z"></path></svg>
+        </div>
+        <div class="joy-tick down" data-tick="DOWN">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 17l6-7H6l6 7z"></path></svg>
+        </div>
+        <div class="joy-tick left" data-tick="LEFT">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M7 12l7-6v12l-7-6z"></path></svg>
+        </div>
+        <div class="joy-tick right" data-tick="RIGHT">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M17 12l-7 6V6l7 6z"></path></svg>
+        </div>
+        <div class="joy-knob" id="joy-knob">
+          <div class="joy-knob-cap"></div>
         </div>
       </div>
 
@@ -479,7 +489,7 @@
     </div>
 
     <div class="hint">
-      A: Saltar / Planear (mantener) / OK &middot; B: Disparar / Atras &middot; X: Agarrar o Tirar arma &middot; Abajo+A: Bajar plataforma
+      Joystick: Mover / Agacharse / Apuntar &middot; A: Saltar / Planear / OK &middot; B: Disparar / Atras &middot; X: Agarrar o Tirar
     </div>
   </section>
 
@@ -655,12 +665,24 @@
         buttons.set(b.dataset.control, b);
       });
       const activePointers = new Map();
-      const DIRS = ["UP", "DOWN", "LEFT", "RIGHT"];
+
+      const joyWell = document.getElementById("joystick");
+      const joyKnob = document.getElementById("joy-knob");
+      const joyTicks = new Map();
+      document.querySelectorAll("[data-tick]").forEach((el) => {
+        joyTicks.set(el.dataset.tick, el);
+      });
+
+      let joyPointerId = null;
+      let joyState = { LEFT: false, RIGHT: false, UP: false, DOWN: false };
+      let lastAxisX = 0;
+      let lastAxisY = 0;
 
       function press(control) {
         if (pressed.has(control)) return;
         pressed.add(control);
         buttons.get(control)?.classList.add("is-pressed");
+        joyTicks.get(control)?.classList.add("active");
         if (navigator.vibrate) {
           try { navigator.vibrate(10); } catch {}
         }
@@ -671,8 +693,88 @@
         if (!pressed.has(control)) return;
         pressed.delete(control);
         buttons.get(control)?.classList.remove("is-pressed");
+        joyTicks.get(control)?.classList.remove("active");
         sendBtn(control, false);
       }
+
+      function emitAxis(nx, ny, force = false) {
+        const rx = Math.abs(nx) < 0.24 ? 0 : Number(nx.toFixed(2));
+        const ry = Math.abs(ny) < 0.24 ? 0 : Number(ny.toFixed(2));
+        if (!force && Math.abs(rx - lastAxisX) < 0.04 && Math.abs(ry - lastAxisY) < 0.04) {
+          return;
+        }
+        lastAxisX = rx;
+        lastAxisY = ry;
+        sendJson({ t: "axis", x: rx, y: ry });
+      }
+
+      function updateJoystick(clientX, clientY) {
+        const rect = joyWell.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxR = Math.max(24, rect.width * 0.32);
+
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+
+        joyKnob.style.transform = "translate3d(" + dx.toFixed(1) + "px, " + dy.toFixed(1) + "px, 0)";
+
+        const nx = dx / maxR;
+        const ny = dy / maxR;
+
+        const next = {
+          LEFT: nx <= -0.26,
+          RIGHT: nx >= 0.26,
+          UP: ny <= -0.52,
+          DOWN: ny >= 0.52,
+        };
+
+        for (const dir of ["LEFT", "RIGHT", "UP", "DOWN"]) {
+          if (next[dir] && !joyState[dir]) press(dir);
+          else if (!next[dir] && joyState[dir]) release(dir);
+        }
+        joyState = next;
+        emitAxis(nx, ny);
+      }
+
+      function resetJoystick() {
+        joyPointerId = null;
+        joyWell.classList.remove("is-active");
+        joyKnob.style.transform = "translate3d(0px, 0px, 0)";
+        for (const dir of ["LEFT", "RIGHT", "UP", "DOWN"]) {
+          if (joyState[dir]) release(dir);
+        }
+        joyState = { LEFT: false, RIGHT: false, UP: false, DOWN: false };
+        emitAxis(0, 0, true);
+      }
+
+      joyWell.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        requestWakeLock();
+        if (joyPointerId !== null) return;
+        joyPointerId = e.pointerId;
+        joyWell.classList.add("is-active");
+        try { joyWell.setPointerCapture(e.pointerId); } catch {}
+        updateJoystick(e.clientX, e.clientY);
+      });
+
+      joyWell.addEventListener("pointermove", (e) => {
+        if (e.pointerId !== joyPointerId) return;
+        e.preventDefault();
+        updateJoystick(e.clientX, e.clientY);
+      });
+
+      const endJoy = (e) => {
+        if (e.pointerId !== joyPointerId) return;
+        resetJoystick();
+      };
+      joyWell.addEventListener("pointerup", endJoy);
+      joyWell.addEventListener("pointercancel", endJoy);
 
       buttons.forEach((btn, control) => {
         btn.addEventListener("pointerdown", (e) => {
@@ -695,21 +797,8 @@
         btn.addEventListener("pointercancel", up);
       });
 
-      // Deslizar el pulgar entre direcciones de la cruceta sin levantar el dedo.
-      document.getElementById("gamepad").addEventListener("pointermove", (e) => {
-        const current = activePointers.get(e.pointerId);
-        if (current === undefined || !DIRS.includes(current)) return;
-        const el = document.elementFromPoint(e.clientX, e.clientY);
-        const target = el ? el.closest("[data-control]") : null;
-        const next = target ? target.dataset.control : null;
-        if (next && DIRS.includes(next) && next !== current) {
-          activePointers.set(e.pointerId, next);
-          release(current);
-          press(next);
-        }
-      });
-
       const releaseAll = () => {
+        resetJoystick();
         Array.from(pressed).forEach(release);
         activePointers.clear();
       };

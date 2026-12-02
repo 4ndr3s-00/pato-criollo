@@ -8,11 +8,11 @@ export const PHYS = {
   MAX_FALL: 11.5,
   GLIDE_MAX_FALL: 1.65,
   JUMP_VEL: -11.4,
-  ACCEL_GROUND: 0.96,
-  ACCEL_AIR: 0.62,
-  MAX_RUN: 4.65,
-  FRICTION_GROUND: 0.78,
-  FRICTION_AIR: 0.93,
+  ACCEL_GROUND: 0.76,
+  ACCEL_AIR: 0.48,
+  MAX_RUN: 3.45,
+  FRICTION_GROUND: 0.74,
+  FRICTION_AIR: 0.92,
   COYOTE_TICKS: 6,
   JUMP_BUFFER_TICKS: 6,
   DROP_THROUGH_TICKS: 10,
@@ -563,9 +563,10 @@ function stepPlayer(state, p, input, solids, rng) {
     state.events.push({ type: "grito", pitch: p.char.voicePitch });
   }
 
-  const moveDir = canAct ? (input.right ? 1 : 0) - (input.left ? 1 : 0) : 0;
+  const rawMoveX = input.moveX !== undefined ? input.moveX : (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  const moveDir = canAct && Math.abs(rawMoveX) >= 0.05 ? rawMoveX : 0;
   if (moveDir !== 0) {
-    p.dir = moveDir;
+    p.dir = moveDir > 0 ? 1 : -1;
   }
 
   // Apuntado sutil arriba/abajo para armas
@@ -577,16 +578,22 @@ function stepPlayer(state, p, input, solids, rng) {
   p.crouching = wantsCrouch && p.onGround;
   p.sliding = p.crouching && Math.abs(p.vx) > 1.8;
 
-  // Aceleracion horizontal
+  // Aceleracion horizontal (soporta inclinacion analogica de joystick sin superar targetMax por aceleracion propia)
   const accel = p.onGround ? PHYS.ACCEL_GROUND : PHYS.ACCEL_AIR;
   if (moveDir !== 0 && !p.crouching) {
-    p.vx += moveDir * accel;
-    if (Math.abs(p.vx) > PHYS.MAX_RUN) {
-      p.vx = Math.sign(p.vx) * (Math.abs(p.vx) - 0.35);
-      if (Math.abs(p.vx) < PHYS.MAX_RUN) p.vx = moveDir * PHYS.MAX_RUN;
+    const mag = Math.min(1, Math.abs(moveDir));
+    const sign = moveDir > 0 ? 1 : -1;
+    const targetMax = PHYS.MAX_RUN * (mag < 1 ? Math.max(0.45, mag) : 1);
+    const sameDirection = p.vx === 0 || Math.sign(p.vx) === sign;
+    if (sameDirection && Math.abs(p.vx) > targetMax) {
+      // Desacelerar suavemente hacia targetMax tras retroceso o impulso externo
+      p.vx = sign * Math.max(targetMax, Math.abs(p.vx) - 0.35);
+    } else {
+      const nextVx = p.vx + sign * accel * (mag < 1 ? Math.max(0.55, mag) : 1);
+      p.vx = sameDirection ? sign * Math.min(targetMax, Math.abs(nextVx)) : nextVx;
     }
   } else {
-    const fric = p.crouching ? 0.91 : p.onGround ? PHYS.FRICTION_GROUND : PHYS.FRICTION_AIR;
+    const fric = p.crouching ? 0.9 : p.onGround ? PHYS.FRICTION_GROUND : PHYS.FRICTION_AIR;
     p.vx *= fric;
     if (Math.abs(p.vx) < 0.08) p.vx = 0;
   }

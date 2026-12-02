@@ -48,6 +48,7 @@
   let ws = null;
   let connectedPads = [];
   let onButtonCb = null;
+  let onAxisCb = null;
   let onDisconnectSlotCb = null;
   let onPresenceCb = null;
 
@@ -167,6 +168,8 @@
 
       if (msg.t === "btn" && onButtonCb) {
         onButtonCb(Number(msg.slot) || 1, String(msg.b), Boolean(msg.p));
+      } else if (msg.t === "axis" && onAxisCb) {
+        onAxisCb(Number(msg.slot) || 1, Number(msg.x) || 0, Number(msg.y) || 0);
       } else if (msg.t === "pad_disconnected" && onDisconnectSlotCb) {
         onDisconnectSlotCb(Number(msg.slot) || 1);
       } else if (msg.t === "presence" && msg.role === "pad") {
@@ -195,8 +198,9 @@
     getConnectedPads() {
       return connectedPads.slice();
     },
-    setHandlers({ onButton, onPadDisconnected, onPresence }) {
+    setHandlers({ onButton, onAxis, onPadDisconnected, onPresence }) {
       onButtonCb = onButton;
+      onAxisCb = onAxis;
       onDisconnectSlotCb = onPadDisconnected;
       onPresenceCb = onPresence;
       if (onPresenceCb && connectedPads.length > 0) {

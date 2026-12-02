@@ -205,6 +205,9 @@ if (window.PatoRemote) {
     onButton(slot, btnName, isDown) {
       inputManager.handlePhoneButton(slot, btnName, isDown);
     },
+    onAxis(slot, x, y) {
+      inputManager.handlePhoneAxis(slot, x, y);
+    },
     onPadDisconnected(slot) {
       inputManager.clearPhoneSlot(slot);
       const s = slots.find((x) => x.slotIndex === slot);

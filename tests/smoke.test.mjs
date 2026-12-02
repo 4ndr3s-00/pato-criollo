@@ -7,7 +7,7 @@ import { createAppServer, normalizeRoomCode } from "../server.js";
 import { CHARACTERS } from "../public/js/characters.js";
 import { MAP_DATA } from "../public/js/map.js";
 import { WEAPONS, createWeaponEntity } from "../public/js/weapons.js";
-import { createRoundState, segmentIntersectsRect, stepRound } from "../public/js/physics.js";
+import { PHYS, createRoundState, segmentIntersectsRect, stepRound } from "../public/js/physics.js";
 
 function waitForMessage(ws, predicate) {
   return new Promise((resolve, reject) => {
@@ -66,6 +66,8 @@ test("HTTP endpoints serve game, controller, whoami LAN info, and local QR SVG",
     const ctrlRes = await fetch(`${base}/control`);
     assert.equal(ctrlRes.status, 200);
     const ctrlHtml = await ctrlRes.text();
+    assert.match(ctrlHtml, /id="joystick"/);
+    assert.match(ctrlHtml, /id="joy-knob"/);
     assert.match(ctrlHtml, /data-control="A"/);
     assert.match(ctrlHtml, /data-control="X"/);
 
@@ -145,6 +147,13 @@ test("WebSocket relay supports 4 phone slots, room isolation, slot switching, sy
     const btnP = waitForMessage(gameA, (m) => m.t === "btn" && m.b === "A" && m.slot === 2);
     pads[1].send(JSON.stringify({ t: "btn", b: "A", p: true }));
     assert.equal((await btnP).p, true);
+
+    // Pad 1 envia eje analogico del joystick -> gameA recibe axis acotado [-1, 1]
+    const axisP = waitForMessage(gameA, (m) => m.t === "axis" && m.slot === 1);
+    pads[0].send(JSON.stringify({ t: "axis", x: 1.5, y: -0.45 }));
+    const axisMsg = await axisP;
+    assert.equal(axisMsg.x, 1);
+    assert.equal(axisMsg.y, -0.45);
 
     // Game envia sync -> Pad 1 recibe pad_meta
     const metaP = waitForMessage(pads[0], (m) => m.t === "pad_meta" && m.charName === "DIOMEDES");
@@ -228,6 +237,36 @@ test("Physics: platform jump reachability, one-way drop-through, swept sniper KO
     }, () => 0.5);
   }
   assert.equal(p1.y, 492, "DOWN + JUMP debe bajar la plataforma hasta el piso");
+
+  // Verificar salto desde plataforma izquierda (x=280, y=376) a plataforma alta central (x=345..615, y=266) con la velocidad ajustada
+  assert.ok(PHYS.MAX_RUN <= 3.6, "Velocidad horizontal debe estar moderada para control preciso");
+  p1.x = 285;
+  p1.y = 376;
+  p1.vx = 0;
+  p1.vy = 0;
+  p1.onGround = true;
+  let reachedHighPlat = false;
+  for (let t = 0; t < 65; t++) {
+    stepRound(state, {
+      1: { right: true, moveX: 1, jumpJustPressed: t === 1, jumpHeld: t >= 1 && t < 26 },
+      2: {},
+    }, () => 0.5);
+    if (p1.onGround && p1.y === 266) {
+      reachedHighPlat = true;
+      break;
+    }
+  }
+  assert.equal(reachedHighPlat, true, "El jugador debe alcanzar la plataforma alta central con la nueva velocidad");
+
+  // Inclinacion parcial de joystick (moveX: 0.5) limita velocidad respecto a maximo
+  p1.x = 400;
+  p1.y = 492;
+  p1.vx = 0;
+  p1.onGround = true;
+  for (let t = 0; t < 15; t++) {
+    stepRound(state, { 1: { moveX: 0.5 }, 2: {} }, () => 0.5);
+  }
+  assert.ok(p1.vx > 1.2 && p1.vx <= PHYS.MAX_RUN * 0.55, "Joystick parcial debe mover mas lento que correr a tope");
 
   // Swept raycast verifica no-tunneling
   assert.ok(segmentIntersectsRect(0, 100, 100, 100, { x: 45, y: 90, w: 10, h: 20 }) !== null);

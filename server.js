@@ -314,6 +314,23 @@ export function createAppServer(options = {}) {
         return;
       }
 
+      if (msg.t === "axis" && state.role === "pad" && state.slot !== null) {
+        const rawX = Number(msg.x);
+        const rawY = Number(msg.y);
+        if (!Number.isFinite(rawX) || !Number.isFinite(rawY)) return;
+        const x = Math.max(-1, Math.min(1, rawX));
+        const y = Math.max(-1, Math.min(1, rawY));
+        if (room.game && room.game.readyState === WebSocket.OPEN) {
+          sendJson(room.game, {
+            t: "axis",
+            x,
+            y,
+            slot: state.slot,
+          });
+        }
+        return;
+      }
+
       if (msg.t === "switch_slot" && state.role === "pad" && state.slot !== null) {
         const targetSlot = Number(msg.slot);
         if (!Number.isInteger(targetSlot) || targetSlot < 1 || targetSlot > MAX_SLOTS) return;
