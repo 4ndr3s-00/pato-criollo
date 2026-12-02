@@ -586,7 +586,7 @@ function fireWeapon(state, p, rng) {
         vy,
         ownerSlot: p.slotIndex,
         age: 0,
-        maxAge: def.bulletType === "sniper" ? 60 : 120,
+        maxAge: def.maxAge || (def.bulletType === "sniper" ? 60 : 120),
         bouncesLeft: def.bounces || 0,
         piercing: Boolean(def.piercing),
       });
@@ -1226,6 +1226,11 @@ function stepProjectiles(state, solids, rng) {
       continue;
     }
 
+    if (b.type === "pellet") {
+      b.vx *= 0.96;
+      b.vy *= 0.96;
+    }
+
     if (b.type === "rocket") {
       b.vx *= 1.045;
       b.vy *= 1.045;
@@ -1356,6 +1361,19 @@ function stepProjectiles(state, solids, rng) {
       b.y < -40 ||
       b.y > maxH + 40
     ) {
+      if (b.type === "pellet" && b.age >= b.maxAge) {
+        state.particles.push({
+          x: b.x,
+          y: b.y,
+          vx: b.vx * 0.15,
+          vy: -0.2,
+          life: 6,
+          maxLife: 6,
+          gravity: 0,
+          size: 2,
+          color: "#fb923c",
+        });
+      }
       state.projectiles.splice(i, 1);
     }
   }

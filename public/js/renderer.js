@@ -195,6 +195,9 @@ function drawProjectiles(ctx, state) {
 
   for (const b of projectiles) {
     if (b.type === "pixel" || b.type === "pellet") {
+      const fade = b.type === "pellet" && b.maxAge ? Math.min(1, Math.max(0.25, (b.maxAge - b.age + 3) / 7)) : 1;
+      ctx.save();
+      ctx.globalAlpha = fade;
       ctx.strokeStyle = "rgba(253, 224, 71, 0.5)";
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -204,6 +207,7 @@ function drawProjectiles(ctx, state) {
 
       ctx.fillStyle = strobeColor;
       ctx.fillRect(b.x - 2, b.y - 2, 4, 4);
+      ctx.restore();
     } else if (b.type === "sniper") {
       ctx.strokeStyle = "#fde047";
       ctx.lineWidth = 2.5;

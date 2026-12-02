@@ -614,4 +614,29 @@ test("Armor pickup absorbs lethal shotgun blast and grants brief i-frames, crouc
     assert.ok(state.explosions.length >= 1, "La mina debe detonar al pisarla un enemigo");
     assert.equal(p2.dead, true);
   }
+
+  // 5. Escopeta tiene rango corto (letal a 90px, se disipa antes de 320px)
+  {
+    const state = createRoundState(
+      [
+        { slotIndex: 1, charId: "andres" },
+        { slotIndex: 2, charId: "daniel" },
+      ],
+      MAPS.terraza_medallo,
+      () => 0.5
+    );
+    const [p1, p2] = state.players;
+    p1.x = 535;
+    p1.y = 672;
+    p1.dir = 1;
+    p1.weapon = { weaponId: "escopeta", ammo: 4 };
+    p2.x = 855; // 320px de distancia (fuera de rango)
+    p2.y = 672;
+    stepRound(state, { 1: { shootJustPressed: true }, 2: {} }, () => 0.5);
+    for (let t = 0; t < 30; t++) {
+      stepRound(state, { 1: {}, 2: {} }, () => 0.5);
+    }
+    assert.equal(p2.dead, false, "Los perdigones de escopeta no deben alcanzar 320px");
+    assert.equal(state.projectiles.length, 0, "Los perdigones deben disiparse tras su alcance maximo");
+  }
 });
