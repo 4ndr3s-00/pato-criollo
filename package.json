@@ -1,0 +1,16 @@
+{
+  "name": "pato-criollo",
+  "version": "1.0.0",
+  "description": "Juego de plataformeo arena 2-4 jugadores estilo Duck Game con personajes miticos colombianos y control por celular via WebSocket",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.3"
+  }
+}

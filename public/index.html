@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pato Criollo - Arena Colombiana 2-4P</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- PANTALLA TITULO -->
+    <section id="screen-title" class="screen active">
+      <div class="title-card">
+        <div class="tricolor-bar">
+          <span class="c-yellow"></span>
+          <span class="c-blue"></span>
+          <span class="c-red"></span>
+        </div>
+        <p class="eyebrow">ARENA DE PLATAFORMAS &middot; 2 A 4 JUGADORES</p>
+        <h1 class="game-logo">PATO CRIOLLO</h1>
+        <p class="subtitle">
+          Personajes miticos colombianos, armas freneticas y tu celular como control remoto en la misma red WiFi.
+        </p>
+
+        <canvas id="title-showcase" width="640" height="110"></canvas>
+
+        <div class="title-actions">
+          <button type="button" id="btn-start-lobby" class="btn-primary">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="5 3 19 12 5 21 5 3"></polygon>
+            </svg>
+            <span>ENTRAR AL LOBBY</span>
+          </button>
+        </div>
+
+        <p class="key-hint">Pulsa ENTER o boton A en tu celular para comenzar</p>
+      </div>
+    </section>
+
+    <!-- PANTALLA LOBBY (2-4 JUGADORES) -->
+    <section id="screen-lobby" class="screen">
+      <header class="lobby-header">
+        <div>
+          <span class="badge-map">MAPA: PLAZA CHIMBA &middot; 3 PLATAFORMAS</span>
+          <h2>SELECCION DE JUGADORES (MIN 2 &middot; MAX 4)</h2>
+        </div>
+
+        <div class="lobby-settings">
+          <div class="rounds-picker">
+            <span>META:</span>
+            <button type="button" class="round-opt" data-rounds="3">3</button>
+            <button type="button" class="round-opt active" data-rounds="5">5</button>
+            <button type="button" class="round-opt" data-rounds="7">7</button>
+          </div>
+          <button type="button" id="btn-mute-lobby" class="btn-icon" title="Silenciar o activar audio">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div id="lobby-grid" class="lobby-grid"></div>
+
+      <footer class="lobby-footer">
+        <div class="controls-legend">
+          <span><b>J1 Teclado:</b> WASD mover/saltar &middot; S bajar &middot; F disparar &middot; G agarrar/tirar &middot; R grito</span>
+          <span><b>J2 Teclado:</b> Flechas mover/saltar &middot; Abajo bajar &middot; K disparar &middot; L agarrar/tirar &middot; I grito</span>
+          <span><b>Celular (J1-J4):</b> Escanea el QR de la esquina para usar D-Pad + A Saltar / B Disparar / X Agarrar</span>
+        </div>
+
+        <div class="lobby-cta">
+          <span id="lobby-validation" class="validation-msg"></span>
+          <button type="button" id="btn-launch-match" class="btn-primary">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14.5 17.5L3 6V3h3l11.5 11.5"></path>
+              <path d="M13 19l6-6"></path>
+              <path d="M16 16l4 4"></path>
+              <path d="M19 21l2-2"></path>
+            </svg>
+            <span>A PELEAR</span>
+          </button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- PANTALLA ARENA -->
+    <section id="screen-arena" class="screen">
+      <div class="arena-topbar">
+        <span class="arena-tag">PLAZA CHIMBA</span>
+        <div class="arena-tools">
+          <button type="button" id="btn-mute-arena" class="btn-chip" title="Silenciar audio">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            </svg>
+            <span>Audio</span>
+          </button>
+          <button type="button" id="btn-pause-arena" class="btn-chip">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="6" y="4" width="4" height="16"></rect>
+              <rect x="14" y="4" width="4" height="16"></rect>
+            </svg>
+            <span>Pausa (ESC)</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="canvas-stage">
+        <canvas id="arena-canvas" width="960" height="540"></canvas>
+      </div>
+
+      <!-- OVERLAY DE PAUSA -->
+      <div id="pause-modal" class="modal hidden">
+        <div class="modal-card">
+          <h3>PARTIDA EN PAUSA</h3>
+          <div class="modal-actions">
+            <button type="button" id="btn-resume" class="btn-primary">CONTINUAR</button>
+            <button type="button" id="btn-restart-round" class="btn-secondary">REINICIAR RONDA</button>
+            <button type="button" id="btn-back-lobby" class="btn-secondary">VOLVER AL LOBBY</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANTALLA CAMPEON -->
+    <section id="screen-champion" class="screen">
+      <div class="champion-card">
+        <div class="champ-icon">
+          <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="#facc15" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
+            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
+            <path d="M4 22h16"></path>
+            <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
+            <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
+            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
+          </svg>
+        </div>
+        <p class="eyebrow">CAMPEON DE LA PLAZA</p>
+        <h2 id="champion-name">DIOMEDES</h2>
+        <p id="champion-subtitle" class="subtitle"></p>
+
+        <canvas id="champion-preview" width="140" height="120"></canvas>
+
+        <div id="champion-standings" class="standings-table"></div>
+
+        <div class="modal-actions horizontal">
+          <button type="button" id="btn-rematch" class="btn-primary">REVANCHA</button>
+          <button type="button" id="btn-champ-lobby" class="btn-secondary">CAMBIAR PERSONAJES</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/js/remote.js"></script>
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

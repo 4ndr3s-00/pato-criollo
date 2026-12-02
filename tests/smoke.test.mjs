@@ -1,0 +1,409 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import test from "node:test";
+import { WebSocket } from "ws";
+
+import { createAppServer, normalizeRoomCode } from "../server.js";
+import { CHARACTERS } from "../public/js/characters.js";
+import { MAP_DATA } from "../public/js/map.js";
+import { WEAPONS, createWeaponEntity } from "../public/js/weapons.js";
+import { createRoundState, segmentIntersectsRect, stepRound } from "../public/js/physics.js";
+
+function waitForMessage(ws, predicate) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error("Timeout waiting for WebSocket message"));
+    }, 3000);
+
+    function onMessage(raw) {
+      let msg;
+      try {
+        msg = JSON.parse(String(raw));
+      } catch {
+        return;
+      }
+      if (predicate(msg)) {
+        cleanup();
+        resolve(msg);
+      }
+    }
+
+    function onError(err) {
+      cleanup();
+      reject(err);
+    }
+
+    function cleanup() {
+      clearTimeout(timer);
+      ws.off("message", onMessage);
+      ws.off("error", onError);
+    }
+
+    ws.on("message", onMessage);
+    ws.on("error", onError);
+  });
+}
+
+test("normalizeRoomCode sanitizes and uppercases codes", () => {
+  assert.equal(normalizeRoomCode("ab12!@#"), "AB12");
+  assert.equal(normalizeRoomCode(""), "DEFAULT");
+});
+
+test("HTTP endpoints serve game, controller, whoami LAN info, and local QR SVG", async () => {
+  const { server } = createAppServer();
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const { port } = server.address();
+  const base = `http://127.0.0.1:${port}`;
+
+  try {
+    const homeRes = await fetch(`${base}/`);
+    assert.equal(homeRes.status, 200);
+    const homeHtml = await homeRes.text();
+    assert.match(homeHtml, /PATO CRIOLLO/);
+
+    const ctrlRes = await fetch(`${base}/control`);
+    assert.equal(ctrlRes.status, 200);
+    const ctrlHtml = await ctrlRes.text();
+    assert.match(ctrlHtml, /data-control="A"/);
+    assert.match(ctrlHtml, /data-control="X"/);
+
+    const whoRes = await fetch(`${base}/whoami`);
+    assert.equal(whoRes.status, 200);
+    const who = await whoRes.json();
+    assert.match(who.ip, /^\d+\.\d+\.\d+\.\d+$/);
+    assert.equal(who.port, port);
+    assert.ok(who.control.endsWith("/control"));
+
+    const qrRes = await fetch(`${base}/api/qr?text=${encodeURIComponent(who.control + "?room=TEST1")}`);
+    assert.equal(qrRes.status, 200);
+    assert.match(qrRes.headers.get("content-type") || "", /image\/svg\+xml/);
+    const svg = await qrRes.text();
+    assert.match(svg, /<svg/);
+
+    const badQr = await fetch(`${base}/api/qr`);
+    assert.equal(badQr.status, 400);
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+});
+
+test("WebSocket relay supports 4 phone slots, room isolation, slot switching, sync, and disconnect safety", async () => {
+  const { server } = createAppServer();
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const { port } = server.address();
+  const wsBase = `ws://127.0.0.1:${port}/ws`;
+
+  const clients = [];
+  const connectWs = async (room) => {
+    const ws = new WebSocket(`${wsBase}?room=${room}`);
+    clients.push(ws);
+    await once(ws, "open");
+    return ws;
+  };
+
+  try {
+    const gameA = await connectWs("ROOMA");
+    const gameAPresence0 = waitForMessage(gameA, (m) => m.t === "presence");
+    gameA.send(JSON.stringify({ t: "hello", role: "game", room: "ROOMA" }));
+    assert.equal((await gameAPresence0).count, 0);
+
+    // Conectar 4 celulares en ROOMA
+    const pads = [];
+    for (let expectedSlot = 1; expectedSlot <= 4; expectedSlot++) {
+      const pad = await connectWs("ROOMA");
+      const slotMsgP = waitForMessage(pad, (m) => m.t === "slot" && m.slot === expectedSlot);
+      const presenceP = waitForMessage(pad, (m) => m.t === "presence" && m.role === "game");
+      pad.send(JSON.stringify({ t: "hello", role: "pad", room: "ROOMA" }));
+      const slotMsg = await slotMsgP;
+      assert.equal(slotMsg.slot, expectedSlot);
+      assert.equal((await presenceP).count, 1);
+      pads.push(pad);
+    }
+
+    // 5to celular debe ser rechazado con { t: "full" }
+    const pad5 = await connectWs("ROOMA");
+    const fullP = waitForMessage(pad5, (m) => m.t === "full");
+    pad5.send(JSON.stringify({ t: "hello", role: "pad", room: "ROOMA" }));
+    assert.equal((await fullP).maxSlots, 4);
+
+    // Otro juego en ROOMB no ve inputs de ROOMA
+    const gameB = await connectWs("ROOMB");
+    const gameBPresence = waitForMessage(gameB, (m) => m.t === "presence");
+    gameB.send(JSON.stringify({ t: "hello", role: "game", room: "ROOMB" }));
+    assert.equal((await gameBPresence).count, 0);
+
+    let roomBReceivedBtn = false;
+    gameB.on("message", (raw) => {
+      const msg = JSON.parse(String(raw));
+      if (msg.t === "btn") roomBReceivedBtn = true;
+    });
+
+    // Pad 2 envia boton A -> gameA recibe slot: 2
+    const btnP = waitForMessage(gameA, (m) => m.t === "btn" && m.b === "A" && m.slot === 2);
+    pads[1].send(JSON.stringify({ t: "btn", b: "A", p: true }));
+    assert.equal((await btnP).p, true);
+
+    // Game envia sync -> Pad 1 recibe pad_meta
+    const metaP = waitForMessage(pads[0], (m) => m.t === "pad_meta" && m.charName === "DIOMEDES");
+    gameA.send(
+      JSON.stringify({
+        t: "sync",
+        slots: [{ slot: 1, charName: "DIOMEDES", charColor: "#f59e0b", alive: true, weaponName: "ESCOPETA" }],
+      })
+    );
+    const meta = await metaP;
+    assert.equal(meta.weaponName, "ESCOPETA");
+
+    // Desconectar Pad 3 -> gameA recibe pad_disconnected slot 3
+    const discP = waitForMessage(gameA, (m) => m.t === "pad_disconnected" && m.slot === 3);
+    pads[2].close();
+    assert.equal((await discP).slot, 3);
+
+    // Pad 2 cambia al slot libre 3
+    const oldDiscP = waitForMessage(gameA, (m) => m.t === "pad_disconnected" && m.slot === 2);
+    const newSlotP = waitForMessage(pads[1], (m) => m.t === "slot" && m.slot === 3);
+    pads[1].send(JSON.stringify({ t: "switch_slot", slot: 3 }));
+    assert.equal((await oldDiscP).slot, 2);
+    assert.equal((await newSlotP).slot, 3);
+
+    assert.equal(roomBReceivedBtn, false);
+  } finally {
+    for (const c of clients) {
+      try {
+        c.terminate();
+      } catch {
+        // ignore
+      }
+    }
+    await new Promise((r) => server.close(r));
+  }
+});
+
+test("Map, Characters, and Weapons match requirements", () => {
+  assert.equal(CHARACTERS.length, 8);
+  assert.equal(MAP_DATA.platforms.length, 3);
+  assert.ok(MAP_DATA.solids.some((s) => s.kind === "obstacle_brick"));
+  assert.ok(MAP_DATA.solids.some((s) => s.kind === "obstacle_crate"));
+  assert.equal(Object.keys(WEAPONS).length, 10);
+});
+
+test("Physics: platform jump reachability, one-way drop-through, swept sniper KO, hat pop, and tie grace", () => {
+  const state = createRoundState(
+    [
+      { slotIndex: 1, charId: "diomedes" },
+      { slotIndex: 2, charId: "betty" },
+    ],
+    MAP_DATA,
+    () => 0.1
+  );
+
+  // Colocar J1 bajo la plataforma izquierda (x=150, floor y=492) y saltar
+  const p1 = state.players[0];
+  const p2 = state.players[1];
+  p1.x = 150;
+  p1.y = 492;
+  p1.onGround = true;
+
+  let landedOnLeftPlat = false;
+  for (let t = 0; t < 55; t++) {
+    stepRound(state, {
+      1: { jumpJustPressed: t === 0, jumpHeld: t < 24 },
+      2: {},
+    }, () => 0.5);
+    if (p1.onGround && p1.y === 376) {
+      landedOnLeftPlat = true;
+      break;
+    }
+  }
+  assert.equal(landedOnLeftPlat, true, "El jugador debe alcanzar la plataforma desde el piso");
+
+  // Bajar plataforma con DOWN + JUMP
+  for (let t = 0; t < 40; t++) {
+    stepRound(state, {
+      1: { down: t < 8, jumpJustPressed: t === 0 },
+      2: {},
+    }, () => 0.5);
+  }
+  assert.equal(p1.y, 492, "DOWN + JUMP debe bajar la plataforma hasta el piso");
+
+  // Swept raycast verifica no-tunneling
+  assert.ok(segmentIntersectsRect(0, 100, 100, 100, { x: 45, y: 90, w: 10, h: 20 }) !== null);
+
+  // J1 dispara francotirador a traves de la caja destructible (x=320) contra J2 (x=400) -> perfora, KO y sombrero vuela
+  p1.x = 300;
+  p1.y = 492;
+  p1.dir = 1;
+  p1.weapon = { weaponId: "francotirador", ammo: 3 };
+  p2.x = 400;
+  p2.y = 492;
+  p2.dir = -1;
+
+  stepRound(state, { 1: { shootJustPressed: true }, 2: {} }, () => 0.5);
+  for (let t = 0; t < 15; t++) {
+    stepRound(state, { 1: {}, 2: {} }, () => 0.5);
+  }
+  assert.equal(p2.dead, true);
+  assert.equal(p2.hatDetached, true);
+  assert.ok(state.props.some((pr) => pr.kind === "hat"));
+
+  for (let t = 0; t < 90; t++) {
+    stepRound(state, { 1: {}, 2: {} }, () => 0.5);
+  }
+  assert.equal(state.roundEnded, true);
+  assert.equal(state.winnerSlot, 1);
+});
+
+test("Physics: thrown weapon stun, grenade explosion, machete deflection, ricochet bounce, and simultaneous KO tie", () => {
+  // 1. Arma lanzada aturde y bota sombrero
+  {
+    const state = createRoundState(
+      [
+        { slotIndex: 1, charId: "elpibe" },
+        { slotIndex: 2, charId: "frailejon" },
+      ],
+      MAP_DATA,
+      () => 0.5
+    );
+    const [p1, p2] = state.players;
+    p1.x = 365;
+    p1.y = 492;
+    p1.dir = 1;
+    p1.weapon = { weaponId: "pistola", ammo: 1 };
+    p2.x = 405;
+    p2.y = 492;
+    stepRound(state, { 1: { grabJustPressed: true }, 2: {} }, () => 0.5);
+    for (let t = 0; t < 12; t++) {
+      stepRound(state, { 1: {}, 2: {} }, () => 0.5);
+    }
+    assert.ok(p2.stunTicks > 0);
+    assert.equal(p2.hatDetached, true);
+  }
+
+  // 2. Granada destruye caja y genera explosion
+  {
+    const state = createRoundState(
+      [
+        { slotIndex: 1, charId: "elpibe" },
+        { slotIndex: 2, charId: "frailejon" },
+      ],
+      MAP_DATA,
+      () => 0.5
+    );
+    const crate0 = state.crates[0];
+    state.projectiles.push({
+      type: "grenade",
+      x: crate0.x + 10,
+      y: crate0.y - 10,
+      prevX: crate0.x + 10,
+      prevY: crate0.y - 10,
+      vx: 0,
+      vy: 0,
+      ownerSlot: 1,
+      age: 0,
+      fuseTicks: 2,
+      bouncesLeft: 3,
+    });
+    stepRound(state, { 1: {}, 2: {} }, () => 0.5);
+    stepRound(state, { 1: {}, 2: {} }, () => 0.5);
+    assert.equal(crate0.hp, 0);
+    assert.ok(state.explosions.length >= 1);
+  }
+
+  // 3. Machete desvia bala entrante
+  {
+    const state = createRoundState(
+      [
+        { slotIndex: 1, charId: "elpibe" },
+        { slotIndex: 2, charId: "frailejon" },
+      ],
+      MAP_DATA,
+      () => 0.5
+    );
+    const [p1] = state.players;
+    p1.x = 380;
+    p1.y = 492;
+    p1.dir = 1;
+    p1.weapon = { weaponId: "machete", ammo: 999 };
+    state.projectiles.push({
+      type: "pixel",
+      x: 405,
+      y: 475,
+      prevX: 412,
+      prevY: 475,
+      vx: -10,
+      vy: 0,
+      ownerSlot: 2,
+      age: 5,
+      maxAge: 100,
+      bouncesLeft: 0,
+      piercing: false,
+    });
+    stepRound(state, { 1: { shootJustPressed: true }, 2: {} }, () => 0.5);
+    assert.ok(state.events.some((e) => e.type === "deflect"), "Machete debe desviar bala entrante");
+    assert.ok(state.projectiles[0].vx > 0, "La bala desviada debe invertir su direccion");
+  }
+
+  // 4. Rebotador rebota en pared derecha
+  {
+    const state = createRoundState(
+      [
+        { slotIndex: 1, charId: "elpibe" },
+        { slotIndex: 2, charId: "frailejon" },
+      ],
+      MAP_DATA,
+      () => 0.5
+    );
+    const [p1] = state.players;
+    p1.x = 895;
+    p1.y = 492;
+    p1.dir = 1;
+    p1.weapon = { weaponId: "rebotador", ammo: 3 };
+    stepRound(state, { 1: { shootJustPressed: true }, 2: {} }, () => 0.5);
+    let sawRicochet = false;
+    for (let t = 0; t < 12; t++) {
+      stepRound(state, { 1: {}, 2: {} }, () => 0.5);
+      if (state.events.some((e) => e.type === "ricochet")) sawRicochet = true;
+    }
+    assert.equal(sawRicochet, true);
+  }
+
+  // 5. Doble KO simultaneo resulta en empate (winnerSlot === null)
+  {
+    const state = createRoundState(
+      [
+        { slotIndex: 1, charId: "diomedes" },
+        { slotIndex: 2, charId: "betty" },
+      ],
+      MAP_DATA,
+      () => 0.5
+    );
+    const [p1, p2] = state.players;
+    p1.x = 390;
+    p1.y = 492;
+    p2.x = 415;
+    p2.y = 492;
+    state.projectiles.push({
+      type: "grenade",
+      x: 402,
+      y: 475,
+      prevX: 402,
+      prevY: 475,
+      vx: 0,
+      vy: 0,
+      ownerSlot: 1,
+      age: 0,
+      fuseTicks: 1,
+      bouncesLeft: 1,
+    });
+    for (let t = 0; t < 95; t++) {
+      stepRound(state, { 1: {}, 2: {} }, () => 0.5);
+    }
+    assert.equal(p1.dead, true);
+    assert.equal(p2.dead, true);
+    assert.equal(state.roundEnded, true);
+    assert.equal(state.winnerSlot, null);
+  }
+});
