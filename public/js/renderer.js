@@ -86,10 +86,21 @@ function drawBackground(ctx, map, tick) {
   const w = map.width || 960;
   const h = map.height || 540;
   const floorY = map.floorY || h - 48;
-  const isTerraza = map.theme === "terraza";
+  const theme = map.theme || "plaza";
+  const isTerraza = theme === "terraza";
+  const isMuralla = theme === "muralla";
+  const isCali = theme === "cali";
 
   const grad = ctx.createLinearGradient(0, 0, 0, h);
-  if (isTerraza) {
+  if (isMuralla) {
+    grad.addColorStop(0, "#091828");
+    grad.addColorStop(0.55, "#112f46");
+    grad.addColorStop(1, "#2a1e2e");
+  } else if (isCali) {
+    grad.addColorStop(0, "#1c0a24");
+    grad.addColorStop(0.55, "#3b1438");
+    grad.addColorStop(1, "#4c1d2e");
+  } else if (isTerraza) {
     grad.addColorStop(0, "#110f24");
     grad.addColorStop(0.55, "#261b3d");
     grad.addColorStop(1, "#3b1f2b");
@@ -107,23 +118,54 @@ function drawBackground(ctx, map, tick) {
     ctx.fillRect(28 + st.u * (w - 56), 28 + st.v * (h * 0.6), st.size, st.size);
   }
 
-  // Silueta andina escalada al ancho del mapa
-  ctx.fillStyle = isTerraza ? "#19132b" : "#111428";
-  ctx.beginPath();
-  ctx.moveTo(0, floorY);
-  ctx.lineTo(0, floorY - 135);
-  ctx.lineTo(w * 0.15, floorY - 220);
-  ctx.lineTo(w * 0.3, floorY - 145);
-  ctx.lineTo(w * 0.49, floorY - 250);
-  ctx.lineTo(w * 0.68, floorY - 150);
-  ctx.lineTo(w * 0.84, floorY - 225);
-  ctx.lineTo(w, floorY - 145);
-  ctx.lineTo(w, floorY);
-  ctx.closePath();
-  ctx.fill();
+  // Horizonte caracteristico segun mapa
+  if (isMuralla) {
+    // Almenas de piedra y reflejo del mar caribe en el fondo
+    ctx.fillStyle = "#0e2235";
+    ctx.fillRect(0, floorY - 82, w, 82);
+    ctx.fillStyle = "#162d42";
+    for (let ax = 44; ax < w - 44; ax += 64) {
+      ctx.fillRect(ax, floorY - 104, 34, 24);
+    }
+    ctx.fillStyle = "rgba(56, 189, 248, 0.22)";
+    for (let sx = 40; sx < w - 40; sx += 44) {
+      const wave = Math.sin(tick * 0.06 + sx * 0.05) * 3;
+      ctx.fillRect(sx, floorY - 22 + wave, 22, 2);
+    }
+  } else {
+    // Silueta andina o cerros de Cali escalados al ancho del mapa
+    ctx.fillStyle = isCali ? "#260f2d" : isTerraza ? "#19132b" : "#111428";
+    ctx.beginPath();
+    ctx.moveTo(0, floorY);
+    ctx.lineTo(0, floorY - 135);
+    ctx.lineTo(w * 0.15, floorY - 220);
+    ctx.lineTo(w * 0.3, floorY - 145);
+    ctx.lineTo(w * 0.49, floorY - 250);
+    ctx.lineTo(w * 0.68, floorY - 150);
+    ctx.lineTo(w * 0.84, floorY - 225);
+    ctx.lineTo(w, floorY - 145);
+    ctx.lineTo(w, floorY);
+    ctx.closePath();
+    ctx.fill();
 
-  // Luces de ciudad en ladera
-  ctx.fillStyle = isTerraza ? "rgba(251, 146, 60, 0.36)" : "rgba(251, 191, 36, 0.32)";
+    if (isCali) {
+      // Tres cruces simbolicas sobre el cerro central
+      ctx.fillStyle = "rgba(244, 114, 182, 0.45)";
+      for (const offset of [-18, 0, 18]) {
+        ctx.fillRect(w * 0.49 + offset - 1, floorY - 274, 2, 22);
+        ctx.fillRect(w * 0.49 + offset - 5, floorY - 268, 10, 2);
+      }
+    }
+  }
+
+  // Luces nocturnas en ladera o faroles
+  ctx.fillStyle = isCali
+    ? "rgba(244, 63, 94, 0.42)"
+    : isMuralla
+      ? "rgba(250, 204, 21, 0.38)"
+      : isTerraza
+        ? "rgba(251, 146, 60, 0.36)"
+        : "rgba(251, 191, 36, 0.32)";
   for (let x = 52; x < w - 52; x += 26) {
     const ly = floorY - 105 + ((x * 19) % 58);
     ctx.fillRect(x, ly, 3, 2);
@@ -137,8 +179,14 @@ function drawBackground(ctx, map, tick) {
   ctx.quadraticCurveTo(w / 2, 76, w - 28, 42);
   ctx.stroke();
 
-  const bulbColors = isTerraza ? ["#f97316", "#fde047", "#38bdf8"] : ["#facc15", "#2563eb", "#dc2626"];
-  const bulbs = isTerraza ? 18 : 14;
+  const bulbColors = isMuralla
+    ? ["#fde047", "#38bdf8", "#fb7185"]
+    : isCali
+      ? ["#f472b6", "#facc15", "#2dd4bf"]
+      : isTerraza
+        ? ["#f97316", "#fde047", "#38bdf8"]
+        : ["#facc15", "#2563eb", "#dc2626"];
+  const bulbs = w > 1000 ? 18 : 14;
   for (let i = 1; i <= bulbs; i++) {
     const t = i / (bulbs + 1);
     const bx = 28 + (w - 56) * t;

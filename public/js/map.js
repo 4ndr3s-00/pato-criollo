@@ -109,7 +109,124 @@ export const MAPS = {
       { x: 776, y: 420, w: 32, h: 32, hp: 2 },
     ],
   },
+
+  muralla_caribe: {
+    id: "muralla_caribe",
+    name: "MURALLA HEROICA",
+    subtitle: "Cartagena (2-6P) · Baluartes y Torre Alta · 2 Armaduras",
+    width: 1180,
+    height: 660,
+    floorY: 612,
+    theme: "muralla",
+    solids: [
+      { x: 0, y: 612, w: 1180, h: 48, kind: "floor" },
+      { x: 0, y: 0, w: 28, h: 660, kind: "wall" },
+      { x: 1152, y: 0, w: 28, h: 660, kind: "wall" },
+      { x: 0, y: 0, w: 1180, h: 24, kind: "ceiling" },
+      { x: 240, y: 568, w: 52, h: 44, kind: "obstacle_crate" },
+      { x: 430, y: 552, w: 60, h: 60, kind: "obstacle_brick" },
+      { x: 690, y: 552, w: 60, h: 60, kind: "obstacle_brick" },
+      { x: 888, y: 568, w: 52, h: 44, kind: "obstacle_crate" },
+    ],
+    platforms: [
+      { x: 88, y: 504, w: 240, h: 14, kind: "platform", label: "BAJA IZQ" },
+      { x: 475, y: 504, w: 230, h: 14, kind: "platform", label: "PUENTE" },
+      { x: 852, y: 504, w: 240, h: 14, kind: "platform", label: "BAJA DER" },
+      { x: 210, y: 396, w: 250, h: 14, kind: "platform", label: "BALUARTE IZQ" },
+      { x: 720, y: 396, w: 250, h: 14, kind: "platform", label: "BALUARTE DER" },
+      { x: 440, y: 288, w: 300, h: 14, kind: "platform", label: "TORRE ALTA" },
+    ],
+    spawns: [
+      { x: 110, y: 612, dir: 1 },
+      { x: 1070, y: 612, dir: -1 },
+      { x: 175, y: 504, dir: 1 },
+      { x: 1005, y: 504, dir: -1 },
+      { x: 335, y: 396, dir: 1 },
+      { x: 845, y: 396, dir: -1 },
+    ],
+    weaponSpawners: [
+      { x: 265, y: 504, intervalTicks: 340 },
+      { x: 915, y: 504, intervalTicks: 340 },
+      { x: 265, y: 396, intervalTicks: 350 },
+      { x: 915, y: 396, intervalTicks: 350 },
+      { x: 505, y: 288, intervalTicks: 320 },
+      { x: 675, y: 288, intervalTicks: 320 },
+    ],
+    armorSpawners: [
+      { x: 590, y: 504, intervalTicks: 660 },
+      { x: 590, y: 288, intervalTicks: 660 },
+    ],
+    destructibleCrates: [
+      { x: 574, y: 580, w: 32, h: 32, hp: 2 },
+      { x: 345, y: 580, w: 32, h: 32, hp: 2 },
+      { x: 803, y: 580, w: 32, h: 32, hp: 2 },
+      { x: 488, y: 472, w: 32, h: 32, hp: 2 },
+    ],
+  },
+
+  calle_cali: {
+    id: "calle_cali",
+    name: "CALLEJON SALSA",
+    subtitle: "Cali (2-6P) · Pista Central y Doble Tarima · 2 Armaduras",
+    width: 1240,
+    height: 680,
+    floorY: 632,
+    theme: "cali",
+    solids: [
+      { x: 0, y: 632, w: 1240, h: 48, kind: "floor" },
+      { x: 0, y: 0, w: 28, h: 680, kind: "wall" },
+      { x: 1212, y: 0, w: 28, h: 680, kind: "wall" },
+      { x: 0, y: 0, w: 1240, h: 24, kind: "ceiling" },
+      { x: 250, y: 588, w: 54, h: 44, kind: "obstacle_crate" },
+      { x: 470, y: 572, w: 60, h: 60, kind: "obstacle_brick" },
+      { x: 710, y: 572, w: 60, h: 60, kind: "obstacle_brick" },
+      { x: 936, y: 588, w: 54, h: 44, kind: "obstacle_crate" },
+    ],
+    platforms: [
+      { x: 74, y: 524, w: 170, h: 14, kind: "platform", label: "ESCALON IZQ" },
+      { x: 350, y: 524, w: 540, h: 14, kind: "platform", label: "PISTA CENTRAL" },
+      { x: 996, y: 524, w: 170, h: 14, kind: "platform", label: "ESCALON DER" },
+      { x: 150, y: 416, w: 280, h: 14, kind: "platform", label: "BALCON IZQ" },
+      { x: 810, y: 416, w: 280, h: 14, kind: "platform", label: "BALCON DER" },
+      { x: 340, y: 308, w: 230, h: 14, kind: "platform", label: "TARIMA IZQ" },
+      { x: 670, y: 308, w: 230, h: 14, kind: "platform", label: "TARIMA DER" },
+    ],
+    spawns: [
+      { x: 115, y: 632, dir: 1 },
+      { x: 1125, y: 632, dir: -1 },
+      { x: 430, y: 524, dir: 1 },
+      { x: 810, y: 524, dir: -1 },
+      { x: 220, y: 416, dir: 1 },
+      { x: 1020, y: 416, dir: -1 },
+    ],
+    weaponSpawners: [
+      { x: 159, y: 524, intervalTicks: 340 },
+      { x: 1081, y: 524, intervalTicks: 340 },
+      { x: 340, y: 416, intervalTicks: 350 },
+      { x: 900, y: 416, intervalTicks: 350 },
+      { x: 455, y: 308, intervalTicks: 320 },
+      { x: 785, y: 308, intervalTicks: 320 },
+    ],
+    armorSpawners: [
+      { x: 620, y: 524, intervalTicks: 660 },
+      { x: 620, y: 632, intervalTicks: 660 },
+    ],
+    destructibleCrates: [
+      { x: 365, y: 600, w: 32, h: 32, hp: 2 },
+      { x: 843, y: 600, w: 32, h: 32, hp: 2 },
+      { x: 255, y: 384, w: 32, h: 32, hp: 2 },
+      { x: 953, y: 384, w: 32, h: 32, hp: 2 },
+    ],
+  },
 };
+
+export const MAP_ORDER = ["plaza_chimba", "terraza_medallo", "muralla_caribe", "calle_cali"];
+
+export function getRotationOrder(playerCount = 2) {
+  return playerCount >= 3
+    ? ["terraza_medallo", "muralla_caribe", "calle_cali", "plaza_chimba"]
+    : MAP_ORDER.slice();
+}
 
 export const MAP_DATA = MAPS.plaza_chimba;
 

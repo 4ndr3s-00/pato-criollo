@@ -5,7 +5,7 @@ import { WebSocket } from "ws";
 
 import { createAppServer, normalizeRoomCode } from "../server.js";
 import { CHARACTERS, PLAYER_SLOT_COLORS, getCharacterById } from "../public/js/characters.js";
-import { MAP_DATA, MAPS } from "../public/js/map.js";
+import { MAP_DATA, MAP_ORDER, MAPS, getRotationOrder } from "../public/js/map.js";
 import { WEAPONS, createWeaponEntity } from "../public/js/weapons.js";
 import { PHYS, createRoundState, segmentIntersectsRect, stepRound } from "../public/js/physics.js";
 import { VIEW_HEIGHT, VIEW_WIDTH, createCameraState, stepCamera } from "../public/js/renderer.js";
@@ -71,6 +71,8 @@ test("HTTP endpoints serve game, controller, whoami LAN info, public tunnel fall
     assert.match(ctrlHtml, /id="joy-knob"/);
     assert.match(ctrlHtml, /data-control="A"/);
     assert.match(ctrlHtml, /data-control="X"/);
+    assert.match(ctrlHtml, /patoCriolloPadLayout_v1/);
+    assert.match(ctrlHtml, /DOWN:\s*ny\s*>=\s*0\.88/);
 
     const whoRes = await fetch(`${base}/whoami`);
     assert.equal(whoRes.status, 200);
@@ -204,43 +206,59 @@ test("WebSocket relay supports 6 phone slots, room isolation, slot switching, sy
 });
 
 test("Maps, Characters (including friends), and Weapons match requirements", () => {
-  assert.equal(CHARACTERS.length, 12);
+  assert.equal(CHARACTERS.length, 14);
   assert.equal(PLAYER_SLOT_COLORS.length, 6);
   assert.equal(getCharacterById("dilan").grito, "WHAT DO YOU GET THAT?");
   assert.equal(getCharacterById("esteban").grito, "BETANO MI CASITA");
   assert.equal(getCharacterById("daniel").grito, "MILEROTICOS");
   assert.equal(getCharacterById("andres").grito, "MANO NO SE META CON FEAS");
   assert.equal(getCharacterById("andres").baggyPants, true);
+  assert.equal(getCharacterById("camille").grito, "ES CAMILA NO CAMILLE");
+  assert.equal(getCharacterById("camille").tipColor, "#991b1b");
+  assert.equal(getCharacterById("jesu").grito, "VEDA QUE SI BRO");
+  assert.ok(getCharacterById("jesu").bodyScaleY < 0.9);
   assert.ok(getCharacterById("dilan").bodyScaleY > 1.1);
   assert.ok(getCharacterById("esteban").bodyScaleX > 1.2);
 
+  assert.equal(MAP_ORDER.length, 4);
+  assert.equal(getRotationOrder(2).length, 4);
+  assert.equal(getRotationOrder(5)[0], "terraza_medallo");
+  for (const mapId of MAP_ORDER) {
+    const m = MAPS[mapId];
+    assert.ok(m, `Falta mapa ${mapId}`);
+    assert.equal(m.spawns.length, 6, `${mapId} debe tener 6 spawns`);
+    assert.equal(new Set(m.spawns.map((s) => `${s.x},${s.y}`)).size, 6, `${mapId} spawns unicos`);
+    assert.ok(m.weaponSpawners.length >= 6, `${mapId} debe tener >=6 weapon spawners`);
+  }
   assert.equal(MAP_DATA.platforms.length, 3);
-  assert.equal(MAP_DATA.spawns.length, 6);
   assert.equal(MAPS.terraza_medallo.width, 1280);
   assert.equal(MAPS.terraza_medallo.height, 720);
   assert.equal(MAPS.terraza_medallo.platforms.length, 6);
-  assert.equal(MAPS.terraza_medallo.spawns.length, 6);
   assert.equal(MAPS.terraza_medallo.armorSpawners.length, 2);
+  assert.ok(MAPS.muralla_caribe.platforms.length >= 6);
+  assert.ok(MAPS.calle_cali.platforms.length >= 6);
   assert.ok(MAP_DATA.solids.some((s) => s.kind === "obstacle_brick"));
   assert.ok(MAP_DATA.solids.some((s) => s.kind === "obstacle_crate"));
   assert.equal(Object.keys(WEAPONS).length, 17);
 
-  // Ronda con 6 jugadores simultaneos tiene 6 posiciones distintas sin superponerse
-  const sixState = createRoundState(
-    [
-      { slotIndex: 1, charId: "andres" },
-      { slotIndex: 2, charId: "dilan" },
-      { slotIndex: 3, charId: "esteban" },
-      { slotIndex: 4, charId: "daniel" },
-      { slotIndex: 5, charId: "diomedes" },
-      { slotIndex: 6, charId: "betty" },
-    ],
-    MAPS.terraza_medallo,
-    () => 0.5
-  );
-  assert.equal(sixState.players.length, 6);
-  const coordKeys = new Set(sixState.players.map((p) => `${p.x},${p.y}`));
-  assert.equal(coordKeys.size, 6, "Los 6 jugadores deben aparecer en 6 posiciones distintas");
+  // Ronda con 6 jugadores simultaneos en cada mapa tiene 6 posiciones distintas sin superponerse
+  for (const mapId of MAP_ORDER) {
+    const sixState = createRoundState(
+      [
+        { slotIndex: 1, charId: "camille" },
+        { slotIndex: 2, charId: "jesu" },
+        { slotIndex: 3, charId: "esteban" },
+        { slotIndex: 4, charId: "daniel" },
+        { slotIndex: 5, charId: "dilan" },
+        { slotIndex: 6, charId: "andres" },
+      ],
+      MAPS[mapId],
+      () => 0.5
+    );
+    assert.equal(sixState.players.length, 6);
+    const coordKeys = new Set(sixState.players.map((p) => `${p.x},${p.y}`));
+    assert.equal(coordKeys.size, 6, `Los 6 jugadores deben aparecer en 6 posiciones distintas en ${mapId}`);
+  }
 });
 
 test("Physics: platform jump reachability, one-way drop-through, swept sniper KO, hat pop, and tie grace", () => {

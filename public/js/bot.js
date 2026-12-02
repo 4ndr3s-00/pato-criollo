@@ -4,10 +4,17 @@ export function createBotBrains(players) {
   const map = new Map();
   for (const p of players) {
     if (p.isBot) {
-      map.set(p.slotIndex, { thinkTimer: 0, jumpCooldown: 0, wanderDir: p.dir });
+      map.set(p.slotIndex, { thinkTimer: 0, jumpCooldown: 0, jumpHoldTicks: 0, wanderDir: p.dir });
     }
   }
   return map;
+}
+
+function triggerBotJump(out, brain, cooldown = 28, holdTicks = 20) {
+  out.jumpJustPressed = true;
+  out.jumpHeld = true;
+  brain.jumpHoldTicks = holdTicks;
+  brain.jumpCooldown = cooldown;
 }
 
 export function computeBotInput(state, botPlayer, brain, rng = Math.random) {
@@ -27,6 +34,10 @@ export function computeBotInput(state, botPlayer, brain, rng = Math.random) {
 
   if (botPlayer.dead || botPlayer.stunTicks > 0) return out;
   if (brain.jumpCooldown > 0) brain.jumpCooldown -= 1;
+  if (brain.jumpHoldTicks > 0) {
+    brain.jumpHoldTicks -= 1;
+    out.jumpHeld = true;
+  }
 
   // Buscar enemigo vivo mas cercano
   let nearestEnemy = null;
@@ -64,10 +75,12 @@ export function computeBotInput(state, botPlayer, brain, rng = Math.random) {
       } else {
         out.left = bestW.x < botPlayer.x - 8;
         out.right = bestW.x > botPlayer.x + 8;
-        if (bestW.y < botPlayer.y - 36 && botPlayer.onGround && brain.jumpCooldown <= 0) {
-          out.jumpJustPressed = true;
-          out.jumpHeld = true;
-          brain.jumpCooldown = 28;
+        const blocked = (out.left || out.right) && Math.abs(botPlayer.vx) < 0.2;
+        if ((bestW.y < botPlayer.y - 36 || blocked) && botPlayer.onGround && brain.jumpCooldown <= 0) {
+          triggerBotJump(out, brain, 28, 22);
+        } else if (bestW.y > botPlayer.y + 42 && botPlayer.onPlatform && rng() < 0.14) {
+          out.down = true;
+          out.downJustPressed = true;
         }
       }
       return out;
@@ -97,9 +110,7 @@ export function computeBotInput(state, botPlayer, brain, rng = Math.random) {
   }
 
   if (dy < -42 && botPlayer.onGround && brain.jumpCooldown <= 0) {
-    out.jumpJustPressed = true;
-    out.jumpHeld = true;
-    brain.jumpCooldown = 32;
+    triggerBotJump(out, brain, 32, 22);
   } else if (dy > 55 && botPlayer.onPlatform && rng() < 0.08) {
     out.down = true;
     out.downJustPressed = true;
@@ -107,9 +118,7 @@ export function computeBotInput(state, botPlayer, brain, rng = Math.random) {
 
   // Saltar obstaculos de piso si queda atascado
   if ((out.left || out.right) && Math.abs(botPlayer.vx) < 0.2 && botPlayer.onGround && brain.jumpCooldown <= 0) {
-    out.jumpJustPressed = true;
-    out.jumpHeld = true;
-    brain.jumpCooldown = 24;
+    triggerBotJump(out, brain, 24, 18);
   }
 
   // Disparar cuando esta alineado y mirando hacia el objetivo

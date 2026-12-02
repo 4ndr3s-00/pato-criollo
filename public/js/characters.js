@@ -169,6 +169,37 @@ export const CHARACTERS = [
     grito: "MANO NO SE META CON FEAS",
     voicePitch: 330,
   },
+  {
+    id: "camille",
+    name: "CAMILLE",
+    title: "Puntas Rojizas",
+    color: "#be123c",
+    shirtColor: "#1f2937",
+    pantsColor: "#312e81",
+    skinColor: "#e8b996",
+    hairColor: "#271c19",
+    tipColor: "#991b1b", // puntas rojizas oscuras
+    bodyScaleX: 0.96,
+    bodyScaleY: 0.98,
+    hatStyle: "camille_redtips",
+    grito: "ES CAMILA NO CAMILLE",
+    voicePitch: 455,
+  },
+  {
+    id: "jesu",
+    name: "JESU",
+    title: "Siempre Espelucao",
+    color: "#2dd4bf",
+    shirtColor: "#0f766e",
+    pantsColor: "#1e293b",
+    skinColor: "#dba078",
+    hairColor: "#1c1917",
+    bodyScaleX: 0.94,
+    bodyScaleY: 0.84, // pequeno
+    hatStyle: "jesu_messy_glasses",
+    grito: "VEDA QUE SI BRO",
+    voicePitch: 365,
+  },
 ];
 
 export function getCharacterById(id) {
@@ -312,6 +343,33 @@ export function drawAccessoryProp(ctx, char, x, y, angle = 0, scale = 1) {
       ctx.fillRect(1, -1, 5, 2.5);
       break;
     }
+    case "camille_redtips": {
+      // Diadema / copete superior y mechon con puntas rojizas oscuras
+      ctx.fillStyle = "#881337";
+      ctx.fillRect(-8, -4, 15, 2.5);
+      ctx.fillStyle = "#271c19";
+      ctx.fillRect(-10, -2, 5, 9);
+      ctx.fillStyle = "#991b1b";
+      ctx.fillRect(-10, 5, 5, 4);
+      ctx.fillStyle = "#be123c";
+      ctx.fillRect(-9, 7, 3, 2);
+      break;
+    }
+    case "jesu_messy_glasses": {
+      // Gafas oscuras + mechas rebeldes espelucadas arriba
+      ctx.fillStyle = "#1c1917";
+      ctx.beginPath();
+      ctx.moveTo(-7, -3); ctx.lineTo(-9, -10); ctx.lineTo(-3, -5);
+      ctx.lineTo(0, -12); ctx.lineTo(3, -5); ctx.lineTo(8, -10); ctx.lineTo(6, -3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#09090b";
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(0, -2, 7, 4.5);
+      ctx.fillStyle = "rgba(186, 230, 253, 0.5)";
+      ctx.fillRect(1, -1, 5, 2.5);
+      break;
+    }
   }
 
   ctx.restore();
@@ -434,11 +492,15 @@ export function drawCharacterSprite(ctx, char, pose) {
       ctx.fillStyle = "rgba(0, 0, 0, 0.16)";
       ctx.fillRect(-9, bodyTop, 5, 4);
       ctx.fillRect(-4, bodyTop + bodyH - 6, 9, 4);
-    } else if (char.id === "dilan") {
-      // Cuello de camisa
-      ctx.fillStyle = "#94a3b8";
+    } else if (char.id === "dilan" || char.id === "camille") {
+      // Cuello limpio de camisa/top
+      ctx.fillStyle = char.id === "camille" ? "#881337" : "#94a3b8";
       ctx.fillRect(-3, bodyTop, 7, 3);
       ctx.fillRect(1, bodyTop + 3, 1.5, 9);
+    } else if (char.id === "jesu") {
+      ctx.fillStyle = "#14b8a6";
+      ctx.fillRect(-8, bodyTop, 16, 2.5);
+      ctx.fillRect(-4, bodyTop + bodyH - 5, 8, 3);
     }
   }
 
@@ -481,6 +543,29 @@ export function drawCharacterSprite(ctx, char, pose) {
       // Cabello un poco largo saliendo por debajo de la gorra
       ctx.fillRect(-9, headY - 5, 5, 12);
       ctx.fillRect(-8, headY - 7, 15, 3);
+    } else if (char.id === "camille") {
+      // Cabello castano oscuro arriba/largo atras con puntas rojizas oscuras abajo
+      ctx.fillRect(-8, headY - 7, 16, 4);
+      ctx.fillRect(-10, headY - 5, 5, 13);
+      ctx.fillRect(4, headY - 4, 3, 8);
+      ctx.fillStyle = char.tipColor || "#991b1b";
+      ctx.fillRect(-10, headY + 6, 5, 6);
+      ctx.fillRect(4, headY + 3, 3, 4);
+      ctx.fillStyle = "#be123c";
+      ctx.fillRect(-9, headY + 9, 3, 3);
+    } else if (char.id === "jesu") {
+      // Siempre espelucao (picos alborotados en la cabeza aunque pierda accesorio)
+      ctx.beginPath();
+      ctx.moveTo(-8, headY - 5);
+      ctx.lineTo(-10, headY - 10);
+      ctx.lineTo(-4, headY - 7);
+      ctx.lineTo(-1, headY - 11);
+      ctx.lineTo(3, headY - 7);
+      ctx.lineTo(7, headY - 10);
+      ctx.lineTo(8, headY - 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillRect(-9, headY - 5, 4, 6);
     } else if (char.id === "daniel") {
       // Cabello corto limpio
       ctx.fillRect(-8, headY - 7, 16, 3);
@@ -541,10 +626,12 @@ export function drawCharacterSprite(ctx, char, pose) {
 
   // Accesorio en cabeza (desmontable al recibir impacto)
   if (!hatDetached) {
-    if (char.id === "betty" || char.id === "supero" || char.id === "daniel") {
+    if (char.id === "betty" || char.id === "supero" || char.id === "daniel" || char.id === "jesu") {
       drawAccessoryProp(ctx, char, 1.5, headY - 1, 0, 0.88);
     } else if (char.id === "andres") {
       drawAccessoryProp(ctx, char, 0, headY - 1, 0, 0.95);
+    } else if (char.id === "camille") {
+      drawAccessoryProp(ctx, char, 0, headY - 3, 0, 0.96);
     } else if (char.id === "dilan") {
       drawAccessoryProp(ctx, char, 0, headY - 5, 0, 0.98);
     } else if (char.id === "jorgebaron") {

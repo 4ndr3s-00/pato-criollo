@@ -1,5 +1,5 @@
 import { CHARACTERS, PLAYER_SLOT_COLORS, drawCharacterSprite, getCharacterById } from "./characters.js";
-import { MAPS, getMapById } from "./map.js";
+import { MAPS, getMapById, getRotationOrder } from "./map.js";
 import { audio } from "./audio.js";
 import { InputManager } from "./input.js";
 import { createRoundState, stepRound } from "./physics.js";
@@ -29,7 +29,9 @@ const pauseModal = document.getElementById("pause-modal");
 
 let currentScreen = "title";
 let targetWins = 5;
-let selectedMapId = "plaza_chimba";
+let selectedMapId = "plaza_chimba"; // ID de mapa o "rotate" para rotacion entre rondas
+let activeRoundMapId = "plaza_chimba";
+let rotationIndex = 0;
 let manualMapSelection = false;
 let paused = false;
 
@@ -111,9 +113,15 @@ function updateLobbyValidation() {
   if (!manualMapSelection) {
     selectedMapId = active.length >= 3 ? "terraza_medallo" : "plaza_chimba";
   }
-  const activeMap = getMapById(selectedMapId);
   const subEl = document.getElementById("lobby-map-subtitle");
-  if (subEl) subEl.textContent = `${activeMap.name} · ${activeMap.subtitle}`;
+  if (subEl) {
+    if (selectedMapId === "rotate") {
+      subEl.textContent = "ROTACION ACTIVA · CAMBIA DE MAPA DESPUES DE CADA RONDA (4 MAPAS)";
+    } else {
+      const activeMap = getMapById(selectedMapId);
+      subEl.textContent = `${activeMap.name} · ${activeMap.subtitle}`;
+    }
+  }
   document.querySelectorAll(".map-opt").forEach((b) => {
     b.classList.toggle("active", b.dataset.map === selectedMapId);
   });
@@ -322,23 +330,37 @@ function startMatch() {
   if (active.length < 2) return;
   matchWins = createInitialWins();
   matchStats = createEmptyStats();
+  rotationIndex = 0;
   paused = false;
   pauseModal.classList.add("hidden");
   showScreen("arena");
-  beginRound();
+  beginRound({ advanceRotation: false });
 }
 
-function beginRound() {
+function beginRound({ advanceRotation = false } = {}) {
   const active = getActiveSlots().map((s) => ({
     slotIndex: s.slotIndex,
     charId: CHARACTERS[s.charIdx].id,
     isBot: s.mode === "bot",
   }));
-  const map = getMapById(selectedMapId);
+
+  if (selectedMapId === "rotate") {
+    const seq = getRotationOrder(active.length);
+    if (advanceRotation) {
+      rotationIndex = (rotationIndex + 1) % seq.length;
+    }
+    activeRoundMapId = seq[rotationIndex % seq.length];
+  } else {
+    activeRoundMapId = selectedMapId;
+  }
+
+  const map = getMapById(activeRoundMapId);
   arenaCanvas.width = VIEW_WIDTH;
   arenaCanvas.height = VIEW_HEIGHT;
   const mapLabel = document.getElementById("arena-map-label");
-  if (mapLabel) mapLabel.textContent = map.name;
+  if (mapLabel) {
+    mapLabel.textContent = selectedMapId === "rotate" ? `${map.name} · ROTACION` : map.name;
+  }
 
   roundState = createRoundState(active, map);
   cameraState = createCameraState(map);
@@ -370,7 +392,7 @@ function showChampionScreen(winnerSlot) {
 
   document.getElementById("champion-name").textContent = `J${winnerCfg.slotIndex} · ${char.name}`;
   document.getElementById("champion-name").style.color = char.color;
-  const mapName = getMapById(selectedMapId).name;
+  const mapName = selectedMapId === "rotate" ? "la Rotacion de Mapas" : getMapById(activeRoundMapId).name;
   document.getElementById("champion-subtitle").textContent = `${char.title} domina ${mapName} con ${matchWins[winnerCfg.slotIndex]} rondas ganadas.`;
 
   const standingsEl = document.getElementById("champion-standings");
@@ -431,7 +453,7 @@ document.getElementById("btn-resume").addEventListener("click", togglePause);
 document.getElementById("btn-restart-round").addEventListener("click", () => {
   paused = false;
   pauseModal.classList.add("hidden");
-  beginRound();
+  beginRound({ advanceRotation: false });
 });
 document.getElementById("btn-back-lobby").addEventListener("click", () => {
   paused = false;
@@ -444,7 +466,7 @@ document.getElementById("btn-champ-lobby").addEventListener("click", () => showS
 document.querySelectorAll(".map-opt").forEach((btn) => {
   btn.addEventListener("click", () => {
     const id = btn.dataset.map;
-    if (!MAPS[id]) return;
+    if (id !== "rotate" && !MAPS[id]) return;
     selectedMapId = id;
     manualMapSelection = true;
     updateLobbyValidation();
@@ -562,7 +584,8 @@ function gameLoop(now) {
 
         if (introTicks > 0) {
           introTicks -= 1;
-          roundBannerText = introTicks > 10 ? "LISTOS..." : "PELEA!";
+          const introLabel = selectedMapId === "rotate" ? roundState.map.name : "LISTOS...";
+          roundBannerText = introTicks > 10 ? introLabel : "PELEA!";
           continue;
         }
         roundBannerText = "";
@@ -598,7 +621,7 @@ function gameLoop(now) {
               showChampionScreen(Number(championSlot));
               break;
             } else {
-              beginRound();
+              beginRound({ advanceRotation: true });
               break;
             }
           }

@@ -170,11 +170,101 @@
     }
 
     .pad-main {
+      position: relative;
+      min-height: 192px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
       padding: 4px 0;
+    }
+
+    .pad-main.custom-layout {
+      display: block;
+    }
+
+    .pad-main.custom-layout .action-cluster {
+      position: static;
+      width: 0;
+      height: 0;
+      background: transparent;
+      border: none;
+      box-shadow: none;
+    }
+
+    .pad-main.custom-layout .joy-well,
+    .pad-main.custom-layout .action-btn {
+      position: absolute;
+      margin: 0;
+      right: auto;
+      bottom: auto;
+    }
+
+    .gamepad-deck.editing-layout .joy-well,
+    .gamepad-deck.editing-layout .action-btn {
+      outline: 2px dashed rgba(250, 204, 21, 0.78);
+      outline-offset: 3px;
+      cursor: move;
+    }
+
+    .gamepad-deck.editing-layout .is-dragging {
+      outline-color: #38bdf8;
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.5);
+      z-index: 25;
+    }
+
+    .shoulder-btn.is-editing {
+      background: #eab308;
+      border-color: #fde047;
+      color: #09090b;
+    }
+
+    .edit-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(250, 204, 21, 0.08);
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      border-radius: 12px;
+      padding: 6px 10px;
+      font-size: 11px;
+      color: #fde047;
+      font-weight: 700;
+    }
+
+    .gamepad-deck.editing-layout .edit-bar {
+      display: flex;
+    }
+
+    .gamepad-deck.editing-layout .hint {
+      display: none;
+    }
+
+    .edit-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .edit-pill-btn {
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: #27272e;
+      color: #f4f4f5;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .edit-pill-btn.save {
+      background: #10b981;
+      border-color: #34d399;
+      color: #09090b;
     }
 
     /* VIRTUAL JOYSTICK */
@@ -400,6 +490,7 @@
 
     @media (max-width: 480px) {
       .gamepad-deck { padding: 12px; gap: 10px; }
+      .pad-main { min-height: 170px; }
       .joy-well { width: 156px; height: 156px; }
       .joy-knob { width: 64px; height: 64px; }
       .joy-knob-cap { width: 28px; height: 28px; }
@@ -434,6 +525,17 @@
       </div>
 
       <div class="shoulder-group">
+        <button type="button" class="shoulder-btn" id="btn-edit-layout" aria-label="Mover posicion de controles">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="5 9 2 12 5 15"></polyline>
+            <polyline points="9 5 12 2 15 5"></polyline>
+            <polyline points="15 19 12 22 9 19"></polyline>
+            <polyline points="19 9 22 12 19 15"></polyline>
+            <line x1="2" y1="12" x2="22" y2="12"></line>
+            <line x1="12" y1="2" x2="12" y2="22"></line>
+          </svg>
+          <span>MOVER</span>
+        </button>
         <button type="button" class="shoulder-btn" data-control="Q" aria-label="Grito">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
@@ -451,7 +553,7 @@
       </div>
     </header>
 
-    <div class="pad-main">
+    <div class="pad-main" id="pad-main">
       <!-- JOYSTICK VIRTUAL -->
       <div class="joy-well" id="joystick" role="application" aria-label="Joystick de movimiento">
         <div class="joy-ring"></div>
@@ -488,8 +590,16 @@
       </div>
     </div>
 
+    <div class="edit-bar" id="edit-bar">
+      <span>Arrastra Joystick, A, B o X para moverlos</span>
+      <div class="edit-actions">
+        <button type="button" class="edit-pill-btn" id="btn-reset-layout">REINICIAR</button>
+        <button type="button" class="edit-pill-btn save" id="btn-save-layout">GUARDAR</button>
+      </div>
+    </div>
+
     <div class="hint">
-      Joystick: Mover / Agacharse / Apuntar &middot; A: Saltar / Planear / OK &middot; B: Disparar / Atras &middot; X: Agarrar o Tirar
+      Joystick: Mover / Tope abajo (~100%): Bajar &middot; A: Saltar / Planear &middot; B: Disparar &middot; X: Agarrar o Tirar
     </div>
   </section>
 
@@ -740,7 +850,7 @@
           LEFT: nx <= -0.26,
           RIGHT: nx >= 0.26,
           UP: ny <= -0.52,
-          DOWN: ny >= 0.52,
+          DOWN: ny >= 0.88,
         };
 
         for (const dir of ["LEFT", "RIGHT", "UP", "DOWN"]) {
@@ -762,7 +872,200 @@
         emitAxis(0, 0, true);
       }
 
+      // Personalizacion de posicion de controles guardada en localStorage del celular
+      const LAYOUT_KEY = "patoCriolloPadLayout_v1";
+      const deckEl = document.getElementById("gamepad");
+      const padMainEl = document.getElementById("pad-main");
+      const editBtnEl = document.getElementById("btn-edit-layout");
+      const saveLayoutBtn = document.getElementById("btn-save-layout");
+      const resetLayoutBtn = document.getElementById("btn-reset-layout");
+      const draggableItems = {
+        joy: joyWell,
+        A: buttons.get("A"),
+        B: buttons.get("B"),
+        X: buttons.get("X"),
+      };
+
+      let editMode = false;
+      let customLayout = null;
+      let activeDrag = null;
+
+      function loadSavedLayout() {
+        try {
+          const raw = localStorage.getItem(LAYOUT_KEY);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          const items = parsed?.items || parsed;
+          if (!items || !items.joy || !items.A || !items.B || !items.X) return null;
+          const cleaned = {};
+          for (const key of ["joy", "A", "B", "X"]) {
+            const ix = Number(items[key]?.x);
+            const iy = Number(items[key]?.y);
+            if (!Number.isFinite(ix) || !Number.isFinite(iy)) return null;
+            cleaned[key] = {
+              x: Math.max(0.02, Math.min(0.98, ix)),
+              y: Math.max(0.02, Math.min(0.98, iy)),
+            };
+          }
+          return cleaned;
+        } catch {
+          return null;
+        }
+      }
+
+      function saveLayoutToStorage() {
+        if (!customLayout) return;
+        try {
+          localStorage.setItem(LAYOUT_KEY, JSON.stringify({ v: 1, items: customLayout }));
+        } catch {
+          // ignore storage errors
+        }
+      }
+
+      function captureCurrentLayoutRatios() {
+        const mainRect = padMainEl.getBoundingClientRect();
+        const mw = Math.max(1, mainRect.width);
+        const mh = Math.max(1, mainRect.height);
+        const captured = {};
+        for (const [key, el] of Object.entries(draggableItems)) {
+          const r = el.getBoundingClientRect();
+          captured[key] = {
+            x: Number(((r.left - mainRect.left + r.width / 2) / mw).toFixed(4)),
+            y: Number(((r.top - mainRect.top + r.height / 2) / mh).toFixed(4)),
+          };
+        }
+        return captured;
+      }
+
+      function getBoundsForElement(el, mainRect) {
+        const w = el.offsetWidth || 64;
+        const h = el.offsetHeight || 64;
+        const pad = 4;
+        const minCx = w / 2 + pad;
+        const maxCx = Math.max(minCx, mainRect.width - w / 2 - pad);
+        const minCy = h / 2 + pad;
+        const maxCy = Math.max(minCy, mainRect.height - h / 2 - pad);
+        return { w, h, minCx, maxCx, minCy, maxCy };
+      }
+
+      function applyCustomLayout() {
+        if (!customLayout) {
+          padMainEl.classList.remove("custom-layout");
+          for (const el of Object.values(draggableItems)) {
+            el.style.left = "";
+            el.style.top = "";
+          }
+          return;
+        }
+
+        padMainEl.classList.add("custom-layout");
+        const mainRect = padMainEl.getBoundingClientRect();
+        if (mainRect.width < 20 || mainRect.height < 20) return;
+
+        for (const [key, el] of Object.entries(draggableItems)) {
+          const b = getBoundsForElement(el, mainRect);
+          const item = customLayout[key] || { x: 0.5, y: 0.5 };
+          const cx = Math.max(b.minCx, Math.min(b.maxCx, item.x * mainRect.width));
+          const cy = Math.max(b.minCy, Math.min(b.maxCy, item.y * mainRect.height));
+          el.style.left = Math.round(cx - b.w / 2) + "px";
+          el.style.top = Math.round(cy - b.h / 2) + "px";
+        }
+      }
+
+      function setEditMode(enabled) {
+        if (enabled === editMode) return;
+        if (enabled) {
+          releaseAll();
+          if (!customLayout) {
+            customLayout = captureCurrentLayoutRatios();
+          }
+          applyCustomLayout();
+        } else {
+          saveLayoutToStorage();
+        }
+        editMode = enabled;
+        deckEl.classList.toggle("editing-layout", editMode);
+        editBtnEl.classList.toggle("is-editing", editMode);
+      }
+
+      editBtnEl.addEventListener("click", () => {
+        setEditMode(!editMode);
+      });
+
+      saveLayoutBtn.addEventListener("click", () => {
+        saveLayoutToStorage();
+        setEditMode(false);
+      });
+
+      resetLayoutBtn.addEventListener("click", () => {
+        customLayout = null;
+        try { localStorage.removeItem(LAYOUT_KEY); } catch {}
+        editMode = false;
+        deckEl.classList.remove("editing-layout");
+        editBtnEl.classList.remove("is-editing");
+        applyCustomLayout();
+      });
+
+      function bindDraggable(key, el) {
+        el.addEventListener("pointerdown", (e) => {
+          if (!editMode) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const mainRect = padMainEl.getBoundingClientRect();
+          const r = el.getBoundingClientRect();
+          const elCx = r.left - mainRect.left + r.width / 2;
+          const elCy = r.top - mainRect.top + r.height / 2;
+          activeDrag = {
+            key,
+            el,
+            pointerId: e.pointerId,
+            offsetX: e.clientX - mainRect.left - elCx,
+            offsetY: e.clientY - mainRect.top - elCy,
+          };
+          el.classList.add("is-dragging");
+          try { el.setPointerCapture(e.pointerId); } catch {}
+        }, true);
+
+        el.addEventListener("pointermove", (e) => {
+          if (!editMode || !activeDrag || activeDrag.pointerId !== e.pointerId || activeDrag.key !== key) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const mainRect = padMainEl.getBoundingClientRect();
+          const b = getBoundsForElement(el, mainRect);
+          const cx = Math.max(b.minCx, Math.min(b.maxCx, e.clientX - mainRect.left - activeDrag.offsetX));
+          const cy = Math.max(b.minCy, Math.min(b.maxCy, e.clientY - mainRect.top - activeDrag.offsetY));
+          customLayout[key] = {
+            x: Number((cx / Math.max(1, mainRect.width)).toFixed(4)),
+            y: Number((cy / Math.max(1, mainRect.height)).toFixed(4)),
+          };
+          applyCustomLayout();
+        }, true);
+
+        const endDrag = (e) => {
+          if (!activeDrag || activeDrag.pointerId !== e.pointerId || activeDrag.key !== key) return;
+          e.stopPropagation();
+          el.classList.remove("is-dragging");
+          activeDrag = null;
+          saveLayoutToStorage();
+        };
+        el.addEventListener("pointerup", endDrag, true);
+        el.addEventListener("pointercancel", endDrag, true);
+      }
+
+      for (const [key, el] of Object.entries(draggableItems)) {
+        bindDraggable(key, el);
+      }
+
+      customLayout = loadSavedLayout();
+      requestAnimationFrame(() => applyCustomLayout());
+      if (typeof ResizeObserver !== "undefined") {
+        new ResizeObserver(() => applyCustomLayout()).observe(padMainEl);
+      } else {
+        window.addEventListener("resize", () => applyCustomLayout());
+      }
+
       joyWell.addEventListener("pointerdown", (e) => {
+        if (editMode) return;
         e.preventDefault();
         requestWakeLock();
         if (joyPointerId !== null) return;
@@ -773,7 +1076,7 @@
       });
 
       joyWell.addEventListener("pointermove", (e) => {
-        if (e.pointerId !== joyPointerId) return;
+        if (editMode || e.pointerId !== joyPointerId) return;
         e.preventDefault();
         updateJoystick(e.clientX, e.clientY);
       });
@@ -787,6 +1090,7 @@
 
       buttons.forEach((btn, control) => {
         btn.addEventListener("pointerdown", (e) => {
+          if (editMode && (control === "A" || control === "B" || control === "X")) return;
           e.preventDefault();
           requestWakeLock();
           try { btn.setPointerCapture(e.pointerId); } catch {}
