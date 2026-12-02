@@ -104,6 +104,16 @@ class SoundEngine {
     this._playTone(440, 680, 0.09, "triangle", 0.11);
   }
 
+  playArmorPickup() {
+    this._playTone(520, 880, 0.11, "triangle", 0.13);
+    setTimeout(() => this._playTone(740, 1040, 0.1, "sine", 0.11), 55);
+  }
+
+  playArmorBreak() {
+    this._playNoise(0.16, 1800, 0.22, "bandpass");
+    this._playTone(620, 180, 0.14, "square", 0.14);
+  }
+
   playThrow() {
     this._playTone(320, 140, 0.1, "sine", 0.1);
   }
@@ -115,32 +125,40 @@ class SoundEngine {
   playShoot(weaponId) {
     switch (weaponId) {
       case "escopeta":
-        this._playNoise(0.22, 1600, 0.25, "lowpass");
-        this._playTone(170, 55, 0.16, "sawtooth", 0.14);
+      case "doble_canon":
+        this._playNoise(0.24, 1500, 0.27, "lowpass");
+        this._playTone(170, 50, 0.18, "sawtooth", 0.15);
         break;
       case "francotirador":
         this._playNoise(0.26, 2600, 0.22, "bandpass");
         this._playTone(880, 140, 0.2, "sawtooth", 0.15);
         break;
       case "subfusil":
-        this._playNoise(0.07, 2200, 0.12, "bandpass");
-        this._playTone(360, 160, 0.06, "square", 0.08);
+      case "ametralladora":
+        this._playNoise(0.06, 2300, 0.12, "bandpass");
+        this._playTone(340, 150, 0.05, "square", 0.08);
         break;
       case "lanzallamas":
         this._playNoise(0.09, 850, 0.09, "bandpass");
         break;
       case "rebotador":
+      case "taser":
         this._playTone(920, 320, 0.14, "sine", 0.12);
         this._playTone(1240, 500, 0.1, "triangle", 0.08);
         break;
       case "machete":
+      case "chancla":
         this._playNoise(0.11, 2400, 0.13, "highpass");
         this._playTone(540, 190, 0.09, "triangle", 0.09);
         break;
       case "lanzagranadas":
       case "volador":
+      case "tejo":
         this._playNoise(0.18, 900, 0.18, "lowpass");
         this._playTone(210, 80, 0.18, "sawtooth", 0.12);
+        break;
+      case "mina":
+        this._playTone(280, 190, 0.07, "sine", 0.09);
         break;
       default:
         this._playNoise(0.09, 2000, 0.14, "bandpass");

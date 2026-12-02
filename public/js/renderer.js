@@ -1,68 +1,77 @@
-// Renderizador 2D crisp (960x540) estilo Duck Game en ambiente nocturno de plaza colombiana.
-import { ARENA_HEIGHT, ARENA_WIDTH } from "./map.js";
+// Renderizador 2D dinamico (960x540 o 1280x720) para Plaza Chimba y Terraza Medallo.
 import { PLAYER_SLOT_COLORS, drawAccessoryProp, drawCharacterSprite } from "./characters.js";
-import { WEAPONS, drawWeaponSprite } from "./weapons.js";
+import { WEAPONS, drawArmorSprite, drawWeaponSprite } from "./weapons.js";
 
-const SKY_STARS = Array.from({ length: 28 }, (_, i) => ({
-  x: ((i * 137) % 900) + 30,
-  y: ((i * 73) % 180) + 32,
-  size: i % 3 === 0 ? 2 : 1.2,
+const SKY_STARS = Array.from({ length: 36 }, (_, i) => ({
+  u: ((i * 137) % 1000) / 1000,
+  v: ((i * 73) % 360) / 1000,
+  size: i % 3 === 0 ? 2 : 1.3,
   phase: i * 0.7,
 }));
 
-function drawBackground(ctx, tick) {
-  const grad = ctx.createLinearGradient(0, 0, 0, ARENA_HEIGHT);
-  grad.addColorStop(0, "#0b1021");
-  grad.addColorStop(0.55, "#171c36");
-  grad.addColorStop(1, "#23192d");
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, ARENA_WIDTH, ARENA_HEIGHT);
+function drawBackground(ctx, map, tick) {
+  const w = map.width || 960;
+  const h = map.height || 540;
+  const floorY = map.floorY || h - 48;
+  const isTerraza = map.theme === "terraza";
 
-  // Estrellas titilantes
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  if (isTerraza) {
+    grad.addColorStop(0, "#110f24");
+    grad.addColorStop(0.55, "#261b3d");
+    grad.addColorStop(1, "#3b1f2b");
+  } else {
+    grad.addColorStop(0, "#0b1021");
+    grad.addColorStop(0.55, "#171c36");
+    grad.addColorStop(1, "#23192d");
+  }
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
   for (const st of SKY_STARS) {
     const alpha = 0.35 + 0.45 * Math.sin(tick * 0.04 + st.phase);
     ctx.fillStyle = `rgba(255, 250, 220, ${alpha.toFixed(2)})`;
-    ctx.fillRect(st.x, st.y, st.size, st.size);
+    ctx.fillRect(28 + st.u * (w - 56), 28 + st.v * (h * 0.6), st.size, st.size);
   }
 
-  // Silueta de montanas andinas al fondo
-  ctx.fillStyle = "#111428";
+  // Silueta andina escalada al ancho del mapa
+  ctx.fillStyle = isTerraza ? "#19132b" : "#111428";
   ctx.beginPath();
-  ctx.moveTo(0, 492);
-  ctx.lineTo(0, 355);
-  ctx.lineTo(140, 275);
-  ctx.lineTo(290, 345);
-  ctx.lineTo(470, 245);
-  ctx.lineTo(655, 340);
-  ctx.lineTo(810, 270);
-  ctx.lineTo(960, 345);
-  ctx.lineTo(960, 492);
+  ctx.moveTo(0, floorY);
+  ctx.lineTo(0, floorY - 135);
+  ctx.lineTo(w * 0.15, floorY - 220);
+  ctx.lineTo(w * 0.3, floorY - 145);
+  ctx.lineTo(w * 0.49, floorY - 250);
+  ctx.lineTo(w * 0.68, floorY - 150);
+  ctx.lineTo(w * 0.84, floorY - 225);
+  ctx.lineTo(w, floorY - 145);
+  ctx.lineTo(w, floorY);
   ctx.closePath();
   ctx.fill();
 
-  // Luces lejanas de ciudad en ladera
-  ctx.fillStyle = "rgba(251, 191, 36, 0.32)";
-  for (let x = 60; x < 910; x += 26) {
-    const h = 385 + ((x * 19) % 55);
-    ctx.fillRect(x, h, 3, 2);
+  // Luces de ciudad en ladera
+  ctx.fillStyle = isTerraza ? "rgba(251, 146, 60, 0.36)" : "rgba(251, 191, 36, 0.32)";
+  for (let x = 52; x < w - 52; x += 26) {
+    const ly = floorY - 105 + ((x * 19) % 58);
+    ctx.fillRect(x, ly, 3, 2);
   }
 
-  // Guirnalda de farolitos tricolor arriba de la plaza
+  // Guirnalda superior
   ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
   ctx.lineWidth = 1.2;
   ctx.beginPath();
   ctx.moveTo(28, 42);
-  ctx.quadraticCurveTo(480, 74, 932, 42);
+  ctx.quadraticCurveTo(w / 2, 76, w - 28, 42);
   ctx.stroke();
 
-  const bulbColors = ["#facc15", "#2563eb", "#dc2626"];
-  for (let i = 1; i <= 14; i++) {
-    const t = i / 15;
-    const bx = 28 + (932 - 28) * t;
-    const by = (1 - t) * (1 - t) * 42 + 2 * (1 - t) * t * 74 + t * t * 42;
-    const c = bulbColors[i % 3];
+  const bulbColors = isTerraza ? ["#f97316", "#fde047", "#38bdf8"] : ["#facc15", "#2563eb", "#dc2626"];
+  const bulbs = isTerraza ? 18 : 14;
+  for (let i = 1; i <= bulbs; i++) {
+    const t = i / (bulbs + 1);
+    const bx = 28 + (w - 56) * t;
+    const by = (1 - t) * (1 - t) * 42 + 2 * (1 - t) * t * 76 + t * t * 42;
     const pulse = 0.65 + 0.35 * Math.sin(tick * 0.08 + i);
-    ctx.fillStyle = c;
+    ctx.fillStyle = bulbColors[i % bulbColors.length];
     ctx.globalAlpha = pulse;
     ctx.beginPath();
     ctx.arc(bx, by + 3, 3.2, 0, Math.PI * 2);
@@ -72,18 +81,17 @@ function drawBackground(ctx, tick) {
 }
 
 function drawMap(ctx, state) {
-  const { map, crates, spawners, tick } = state;
+  const { map, crates, spawners, armorSpawners, tick } = state;
+  const mapW = map.width || 960;
 
-  // Solidos y obstaculos
   for (const s of map.solids) {
     if (s.kind === "floor") {
       ctx.fillStyle = "#27272a";
       ctx.fillRect(s.x, s.y, s.w, s.h);
       ctx.fillStyle = "#3f3f46";
       ctx.fillRect(s.x, s.y, s.w, 6);
-      // Baldosa de plaza
       ctx.fillStyle = "#18181b";
-      for (let tx = 28; tx < ARENA_WIDTH - 28; tx += 36) {
+      for (let tx = 28; tx < mapW - 28; tx += 36) {
         ctx.fillRect(tx, s.y + 8, 2, s.h - 8);
       }
     } else if (s.kind === "wall" || s.kind === "ceiling") {
@@ -121,7 +129,6 @@ function drawMap(ctx, state) {
     }
   }
 
-  // Cajas destructibles
   for (const c of crates) {
     if (c.hp <= 0) continue;
     ctx.fillStyle = c.hp === 1 ? "#92400e" : "#b45309";
@@ -138,24 +145,21 @@ function drawMap(ctx, state) {
     }
   }
 
-  // 3 Plataformas atravesables desde abajo
   for (const p of map.platforms) {
     ctx.fillStyle = "#1e293b";
     ctx.fillRect(p.x, p.y, p.w, p.h);
-    // Borde superior tricolor sutil (amarillo/azul/rojo)
     ctx.fillStyle = "#facc15";
     ctx.fillRect(p.x, p.y, p.w, 3);
     ctx.fillStyle = "#2563eb";
     ctx.fillRect(p.x, p.y + 3, p.w, 2);
     ctx.fillStyle = "#dc2626";
     ctx.fillRect(p.x, p.y + 5, p.w, 2);
-    // Soportes laterales
     ctx.fillStyle = "#475569";
     ctx.fillRect(p.x + 8, p.y + p.h, 6, 8);
     ctx.fillRect(p.x + p.w - 14, p.y + p.h, 6, 8);
   }
 
-  // Pedestales de armas con indicador de recarga
+  // Pedestales de armas
   for (const sp of spawners) {
     ctx.fillStyle = "#334155";
     ctx.fillRect(sp.x - 14, sp.y - 4, 28, 4);
@@ -169,6 +173,20 @@ function drawMap(ctx, state) {
       ctx.fillRect(sp.x - 8, sp.y - 3, 16, 2);
     }
   }
+
+  // Pedestales de armadura
+  for (const asp of armorSpawners || []) {
+    ctx.fillStyle = "#0c4a6e";
+    ctx.fillRect(asp.x - 16, asp.y - 5, 32, 5);
+    const ratio = asp.timerTicks > 0 ? asp.timerTicks / asp.intervalTicks : 0;
+    if (ratio > 0) {
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(asp.x - 14, asp.y - 3, 28 * ratio, 2);
+    } else {
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(asp.x - 10, asp.y - 4, 20, 2);
+    }
+  }
 }
 
 function drawProjectiles(ctx, state) {
@@ -177,7 +195,6 @@ function drawProjectiles(ctx, state) {
 
   for (const b of projectiles) {
     if (b.type === "pixel" || b.type === "pellet") {
-      // Bala minimalista estilo Duck Game: pixel que cambia entre amarillo y rojo + estela
       ctx.strokeStyle = "rgba(253, 224, 71, 0.5)";
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -205,6 +222,16 @@ function drawProjectiles(ctx, state) {
       ctx.stroke();
       ctx.fillStyle = tick % 4 < 2 ? "#f472b6" : "#ffffff";
       ctx.fillRect(b.x - 3, b.y - 3, 6, 6);
+    } else if (b.type === "taser") {
+      ctx.strokeStyle = "#22d3ee";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(b.prevX, b.prevY);
+      ctx.lineTo((b.prevX + b.x) / 2, b.y + (tick % 2 === 0 ? 3 : -3));
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      ctx.fillStyle = "#fef08a";
+      ctx.fillRect(b.x - 2, b.y - 2, 4, 4);
     } else if (b.type === "grenade") {
       const blinkFast = b.fuseTicks < 28 ? tick % 4 < 2 : tick % 10 < 5;
       ctx.fillStyle = blinkFast ? "#ef4444" : "#fde047";
@@ -214,6 +241,28 @@ function drawProjectiles(ctx, state) {
       ctx.strokeStyle = "#18181b";
       ctx.lineWidth = 1.2;
       ctx.stroke();
+    } else if (b.type === "tejo") {
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.ellipse(b.x, b.y, 5.5, 3.2, tick * 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ef4444";
+      ctx.fillRect(b.x - 1.5, b.y - 1.5, 3, 3);
+    } else if (b.type === "mine") {
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(b.x - 6, b.y - 2, 12, 4);
+      const ledOn = b.armed && tick % 16 < 8;
+      ctx.fillStyle = ledOn ? "#ef4444" : b.armed ? "#7f1d1d" : "#71717a";
+      ctx.fillRect(b.x - 2, b.y - 4, 4, 2);
+    } else if (b.type === "boomerang") {
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(b.angle);
+      ctx.fillStyle = "#e11d48";
+      ctx.fillRect(-6, -2.5, 12, 5);
+      ctx.fillStyle = "#fda4af";
+      ctx.fillRect(-1, -5, 5, 3);
+      ctx.restore();
     } else if (b.type === "flame") {
       const lifeRatio = 1 - b.age / b.maxAge;
       const r = 3 + (1 - lifeRatio) * 5;
@@ -235,11 +284,12 @@ function drawProjectiles(ctx, state) {
 }
 
 function drawHud(ctx, state, matchWins, targetWins) {
+  const mapW = state.map.width || 960;
   const count = state.players.length;
-  const cardW = 200;
+  const cardW = 208;
   const gap = 12;
   const totalW = count * cardW + (count - 1) * gap;
-  const startX = (ARENA_WIDTH - totalW) / 2;
+  const startX = (mapW - totalW) / 2;
 
   for (let i = 0; i < count; i++) {
     const p = state.players[i];
@@ -248,48 +298,71 @@ function drawHud(ctx, state, matchWins, targetWins) {
     const slotColor = PLAYER_SLOT_COLORS[p.slotIndex - 1] || "#e4e4e7";
     const wins = matchWins[p.slotIndex] || 0;
 
-    ctx.fillStyle = p.dead ? "rgba(24, 24, 27, 0.72)" : "rgba(9, 9, 11, 0.82)";
-    ctx.fillRect(cx, cy, cardW, 38);
+    ctx.fillStyle = p.dead ? "rgba(24, 24, 27, 0.72)" : "rgba(9, 9, 11, 0.84)";
+    ctx.fillRect(cx, cy, cardW, 40);
     ctx.strokeStyle = p.dead ? "#3f3f46" : slotColor;
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(cx, cy, cardW, 38);
+    ctx.strokeRect(cx, cy, cardW, 40);
 
-    // Barra lateral color jugador
     ctx.fillStyle = slotColor;
-    ctx.fillRect(cx, cy, 5, 38);
+    ctx.fillRect(cx, cy, 5, 40);
 
-    // Nombre jugador + personaje
     ctx.fillStyle = p.dead ? "#71717a" : "#f4f4f5";
     ctx.font = "800 11px system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.fillText(`J${p.slotIndex} · ${p.char.name}`, cx + 11, cy + 14);
 
-    // Arma actual y municion
+    // Indicador de armadura en HUD
+    if (!p.dead && p.hasArmor) {
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(cx + cardW - 22, cy + 6, 12, 10);
+      ctx.fillStyle = "#09090b";
+      ctx.fillRect(cx + cardW - 19, cy + 8, 6, 5);
+    }
+
     ctx.font = "700 10px ui-monospace, monospace";
     if (p.dead) {
       ctx.fillStyle = "#f43f5e";
-      ctx.fillText("ELIMINADO", cx + 11, cy + 29);
+      ctx.fillText("ELIMINADO", cx + 11, cy + 31);
     } else if (p.weapon) {
       const def = WEAPONS[p.weapon.weaponId];
       ctx.fillStyle = "#fbbf24";
-      const ammoStr = p.weapon.weaponId === "machete" ? "INF" : String(p.weapon.ammo);
-      ctx.fillText(`${def ? def.shortName : ""} [${ammoStr}]`, cx + 11, cy + 29);
+      const ammoStr =
+        p.weapon.weaponId === "machete" || p.weapon.weaponId === "chancla"
+          ? "INF"
+          : String(p.weapon.ammo);
+      ctx.fillText(`${def ? def.shortName : ""} [${ammoStr}]`, cx + 11, cy + 31);
     } else {
       ctx.fillStyle = "#71717a";
-      ctx.fillText("SIN ARMA", cx + 11, cy + 29);
+      ctx.fillText(p.hasArmor ? "CON ARMADURA" : "SIN ARMA", cx + 11, cy + 31);
     }
 
-    // Puntos de ronda (cuadraditos a la derecha)
     for (let w = 0; w < targetWins; w++) {
       const px = cx + cardW - 12 - (targetWins - 1 - w) * 10;
-      const py = cy + 14;
+      const py = cy + 20;
       ctx.fillStyle = w < wins ? "#facc15" : "#27272a";
       ctx.fillRect(px, py, 7, 10);
     }
   }
+
+  // Feed de combate (esquina derecha debajo del HUD)
+  if (state.feed && state.feed.length > 0) {
+    ctx.save();
+    ctx.font = "800 10px system-ui, sans-serif";
+    ctx.textAlign = "right";
+    state.feed.forEach((item, idx) => {
+      ctx.globalAlpha = Math.min(1, item.ticks / 40);
+      ctx.fillStyle = item.color || "#f4f4f5";
+      ctx.fillText(item.text, mapW - 38, 86 + idx * 14);
+    });
+    ctx.restore();
+  }
 }
 
 export function renderArena(ctx, state, matchWins, targetWins, bannerText) {
+  const mapW = state.map.width || 960;
+  const mapH = state.map.height || 540;
+
   ctx.save();
 
   if (state.screenShake > 0.2) {
@@ -298,10 +371,9 @@ export function renderArena(ctx, state, matchWins, targetWins, bannerText) {
     ctx.translate(sx, sy);
   }
 
-  drawBackground(ctx, state.tick);
+  drawBackground(ctx, state.map, state.tick);
   drawMap(ctx, state);
 
-  // Casquillos en el suelo
   for (const cs of state.casings) {
     ctx.save();
     ctx.translate(cs.x, cs.y);
@@ -309,6 +381,12 @@ export function renderArena(ctx, state, matchWins, targetWins, bannerText) {
     ctx.fillStyle = cs.color;
     ctx.fillRect(-2, -1, 4, 2);
     ctx.restore();
+  }
+
+  // Armaduras en el suelo
+  for (const arm of state.armorsOnGround || []) {
+    const bob = Math.sin(state.tick * 0.1 + arm.x) * 2;
+    drawArmorSprite(ctx, arm.x, arm.y + bob, state.tick);
   }
 
   // Armas en el suelo
@@ -321,12 +399,20 @@ export function renderArena(ctx, state, matchWins, targetWins, bannerText) {
     drawWeaponSprite(ctx, w.weaponId, w.x, w.y - 2 + bob, w.dir, w.angle, 0);
   }
 
-  // Accesorios volando (sombreros / gafas)
+  // Accesorios o placas rotas volando
   for (const pr of state.props) {
-    drawAccessoryProp(ctx, pr.char, pr.x, pr.y, pr.angle, 0.95);
+    if (pr.kind === "armor_scrap") {
+      ctx.save();
+      ctx.translate(pr.x, pr.y);
+      ctx.rotate(pr.angle);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(-5, -4, 10, 8);
+      ctx.restore();
+    } else {
+      drawAccessoryProp(ctx, pr.char, pr.x, pr.y, pr.angle, 0.95);
+    }
   }
 
-  // Miras laser de francotirador antes de jugadores
   for (const p of state.players) {
     if (!p.dead && p.weapon?.weaponId === "francotirador") {
       const angle = p.dir === 1 ? p.aimAngle : Math.PI - p.aimAngle;
@@ -337,14 +423,17 @@ export function renderArena(ctx, state, matchWins, targetWins, bannerText) {
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(sx, sy);
-      ctx.lineTo(sx + Math.cos(angle) * 520, sy + Math.sin(angle) * 520);
+      ctx.lineTo(sx + Math.cos(angle) * 680, sy + Math.sin(angle) * 680);
       ctx.stroke();
       ctx.setLineDash([]);
     }
   }
 
-  // Jugadores y sus armas equipadas
   for (const p of state.players) {
+    if (p.invulnTicks > 0 && state.tick % 4 < 2) {
+      ctx.globalAlpha = 0.55;
+    }
+
     drawCharacterSprite(ctx, p.char, {
       x: p.x,
       y: p.y,
@@ -369,6 +458,7 @@ export function renderArena(ctx, state, matchWins, targetWins, bannerText) {
       aimAngle: p.aimAngle,
       recoilKick: p.recoilKick,
     });
+    ctx.globalAlpha = 1;
 
     if (!p.dead && p.weapon) {
       const wx = p.x + p.dir * 8;
@@ -376,7 +466,6 @@ export function renderArena(ctx, state, matchWins, targetWins, bannerText) {
       drawWeaponSprite(ctx, p.weapon.weaponId, wx, wy, p.dir, p.aimAngle, p.recoilKick);
     }
 
-    // Arco de corte de machete
     if (!p.dead && p.meleeSwingTicks > 0) {
       ctx.save();
       ctx.translate(p.x + p.dir * 10, p.y - 16);
@@ -389,22 +478,20 @@ export function renderArena(ctx, state, matchWins, targetWins, bannerText) {
       ctx.restore();
     }
 
-    // Indicador de aturdido
     if (!p.dead && p.stunTicks > 0) {
       ctx.fillStyle = "#fde047";
       for (let s = 0; s < 3; s++) {
         const a = state.tick * 0.25 + (s * Math.PI * 2) / 3;
-        ctx.fillRect(p.x + Math.cos(a) * 10 - 1.5, p.y - 38 + Math.sin(a) * 3, 3, 3);
+        ctx.fillRect(p.x + Math.cos(a) * 10 - 1.5, p.y - 40 + Math.sin(a) * 3, 3, 3);
       }
     }
 
-    // Globo de grito colombiano
     if (!p.dead && p.gritoTicks > 0) {
       ctx.save();
       ctx.font = "900 11px system-ui, sans-serif";
       const tw = ctx.measureText(p.gritoText).width + 14;
-      const bx = Math.max(36, Math.min(ARENA_WIDTH - 36 - tw, p.x - tw / 2));
-      const by = p.y - 54;
+      const bx = Math.max(36, Math.min(mapW - 36 - tw, p.x - tw / 2));
+      const by = p.y - 58;
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(bx, by, tw, 18);
       ctx.strokeStyle = "#09090b";
@@ -419,7 +506,6 @@ export function renderArena(ctx, state, matchWins, targetWins, bannerText) {
 
   drawProjectiles(ctx, state);
 
-  // Explosiones
   for (const ex of state.explosions) {
     const progress = 1 - ex.ticks / ex.maxTicks;
     ctx.save();
@@ -436,7 +522,6 @@ export function renderArena(ctx, state, matchWins, targetWins, bannerText) {
     ctx.restore();
   }
 
-  // Particulas
   for (const pt of state.particles) {
     ctx.fillStyle = pt.color;
     ctx.globalAlpha = Math.max(0.15, pt.life / pt.maxLife);
@@ -446,15 +531,14 @@ export function renderArena(ctx, state, matchWins, targetWins, bannerText) {
 
   drawHud(ctx, state, matchWins, targetWins);
 
-  // Banner central (PELEA!, GANADOR DE RONDA, PAUSA)
   if (bannerText) {
     ctx.save();
     ctx.fillStyle = "rgba(9, 9, 11, 0.74)";
-    ctx.fillRect(0, ARENA_HEIGHT / 2 - 42, ARENA_WIDTH, 84);
+    ctx.fillRect(0, mapH / 2 - 42, mapW, 84);
     ctx.fillStyle = "#fde047";
     ctx.font = "900 32px system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(bannerText, ARENA_WIDTH / 2, ARENA_HEIGHT / 2 + 10);
+    ctx.fillText(bannerText, mapW / 2, mapH / 2 + 10);
     ctx.restore();
   }
 

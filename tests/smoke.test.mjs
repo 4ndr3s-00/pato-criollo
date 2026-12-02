@@ -4,8 +4,8 @@ import test from "node:test";
 import { WebSocket } from "ws";
 
 import { createAppServer, normalizeRoomCode } from "../server.js";
-import { CHARACTERS } from "../public/js/characters.js";
-import { MAP_DATA } from "../public/js/map.js";
+import { CHARACTERS, getCharacterById } from "../public/js/characters.js";
+import { MAP_DATA, MAPS } from "../public/js/map.js";
 import { WEAPONS, createWeaponEntity } from "../public/js/weapons.js";
 import { PHYS, createRoundState, segmentIntersectsRect, stepRound } from "../public/js/physics.js";
 
@@ -191,12 +191,23 @@ test("WebSocket relay supports 4 phone slots, room isolation, slot switching, sy
   }
 });
 
-test("Map, Characters, and Weapons match requirements", () => {
-  assert.equal(CHARACTERS.length, 8);
+test("Maps, Characters (including friends), and Weapons match requirements", () => {
+  assert.equal(CHARACTERS.length, 12);
+  assert.equal(getCharacterById("dilan").grito, "WHAT DO YOU GET THAT?");
+  assert.equal(getCharacterById("esteban").grito, "BETANO MI CASITA");
+  assert.equal(getCharacterById("daniel").grito, "MILEROTICOS");
+  assert.equal(getCharacterById("andres").baggyPants, true);
+  assert.ok(getCharacterById("dilan").bodyScaleY > 1.1);
+  assert.ok(getCharacterById("esteban").bodyScaleX > 1.2);
+
   assert.equal(MAP_DATA.platforms.length, 3);
+  assert.equal(MAPS.terraza_medallo.width, 1280);
+  assert.equal(MAPS.terraza_medallo.height, 720);
+  assert.equal(MAPS.terraza_medallo.platforms.length, 6);
+  assert.equal(MAPS.terraza_medallo.armorSpawners.length, 2);
   assert.ok(MAP_DATA.solids.some((s) => s.kind === "obstacle_brick"));
   assert.ok(MAP_DATA.solids.some((s) => s.kind === "obstacle_crate"));
-  assert.equal(Object.keys(WEAPONS).length, 10);
+  assert.equal(Object.keys(WEAPONS).length, 17);
 });
 
 test("Physics: platform jump reachability, one-way drop-through, swept sniper KO, hat pop, and tie grace", () => {
@@ -444,5 +455,152 @@ test("Physics: thrown weapon stun, grenade explosion, machete deflection, ricoch
     assert.equal(p2.dead, true);
     assert.equal(state.roundEnded, true);
     assert.equal(state.winnerSlot, null);
+  }
+});
+
+test("Armor pickup absorbs lethal shotgun blast and grants brief i-frames, crouch drops through platforms in Map 2, and new weapons work", () => {
+  // 1. Armadura se equipa al tocar y aguanta una rafaga completa de escopeta; el siguiente tiro despues de invuln mata
+  {
+    const state = createRoundState(
+      [
+        { slotIndex: 1, charId: "andres" },
+        { slotIndex: 2, charId: "dilan" },
+      ],
+      MAPS.terraza_medallo,
+      () => 0.5
+    );
+    const [p1, p2] = state.players;
+    // Mover p2 al spawner de armadura en (640, 562)
+    p2.x = 640;
+    p2.y = 562;
+    p2.onGround = true;
+    p2.onPlatform = true;
+    stepRound(state, { 1: {}, 2: {} }, () => 0.5);
+    assert.equal(p2.hasArmor, true, "El jugador debe equipar la armadura al tocarla");
+
+    // Verificar agacharse (solo DOWN sin JUMP) atraviesa plataforma en Terraza Medallo
+    p2.x = 160;
+    p2.y = 562;
+    p2.onGround = true;
+    p2.onPlatform = true;
+    for (let t = 0; t < 35; t++) {
+      stepRound(state, { 1: {}, 2: { downJustPressed: t === 0, down: t < 6 } }, () => 0.5);
+    }
+    assert.equal(p2.y, 672, "Agacharse sobre plataforma en Mapa 2 debe bajar al suelo");
+
+    // J1 dispara escopeta (6 perdigones) contra J2 con armadura en zona abierta -> sobrevive al impacto
+    p1.x = 535;
+    p1.y = 672;
+    p1.dir = 1;
+    p1.weapon = { weaponId: "escopeta", ammo: 4 };
+    p2.x = 605;
+    p2.y = 672;
+    p2.dir = -1;
+    stepRound(state, { 1: { shootJustPressed: true }, 2: {} }, () => 0.5);
+    for (let t = 0; t < 12; t++) {
+      stepRound(state, { 1: {}, 2: {} }, () => 0.5);
+    }
+    assert.equal(p2.dead, false, "Armadura debe salvar de una descarga letal completa");
+    assert.equal(p2.hasArmor, false, "La armadura debe romperse al absorber el impacto");
+
+    // Esperar a que pase invuln y disparar de nuevo -> muere
+    for (let t = 0; t < 40; t++) {
+      stepRound(state, { 1: {}, 2: {} }, () => 0.5);
+    }
+    p2.x = 605;
+    p2.y = 672;
+    p1.x = 550;
+    p1.y = 672;
+    p1.fireCooldown = 0;
+    stepRound(state, { 1: { shootJustPressed: true }, 2: {} }, () => 0.5);
+    for (let t = 0; t < 12; t++) {
+      stepRound(state, { 1: {}, 2: {} }, () => 0.5);
+    }
+    assert.equal(p2.dead, true, "Segundo impacto sin armadura debe eliminar al jugador");
+  }
+
+  // 2. Chancla boomerang vuela, elimina y vuelve a la mano del lanzador
+  {
+    const state = createRoundState(
+      [
+        { slotIndex: 1, charId: "esteban" },
+        { slotIndex: 2, charId: "daniel" },
+      ],
+      MAPS.terraza_medallo,
+      () => 0.5
+    );
+    const [p1, p2] = state.players;
+    p1.x = 535;
+    p1.y = 672;
+    p1.dir = 1;
+    p1.weapon = { weaponId: "chancla", ammo: 999 };
+    p2.x = 610;
+    p2.y = 672;
+    stepRound(state, { 1: { shootJustPressed: true }, 2: {} }, () => 0.5);
+    assert.equal(p1.weapon, null, "La chancla sale de la mano al lanzarse");
+    for (let t = 0; t < 75; t++) {
+      stepRound(state, { 1: {}, 2: {} }, () => 0.5);
+    }
+    assert.equal(p2.dead, true, "La chancla debe eliminar al enemigo en su trayectoria");
+    assert.equal(p1.weapon?.weaponId, "chancla", "La chancla debe regresar a la mano del lanzador");
+  }
+
+  // 3. Tejo explota al contacto y Mina armada detona al paso de enemigo
+  {
+    const state = createRoundState(
+      [
+        { slotIndex: 1, charId: "andres" },
+        { slotIndex: 2, charId: "dilan" },
+      ],
+      MAPS.terraza_medallo,
+      () => 0.5
+    );
+    const [p1, p2] = state.players;
+    p1.x = 535;
+    p1.y = 672;
+    p1.dir = 1;
+    p1.weapon = { weaponId: "tejo", ammo: 3 };
+    p2.x = 605;
+    p2.y = 672;
+    stepRound(state, { 1: { shootJustPressed: true }, 2: {} }, () => 0.5);
+    let sawTejoExplosion = false;
+    for (let t = 0; t < 25; t++) {
+      stepRound(state, { 1: {}, 2: {} }, () => 0.5);
+      if (state.events.some((e) => e.type === "explosion")) sawTejoExplosion = true;
+    }
+    assert.equal(sawTejoExplosion, true, "El tejo debe explotar al impactar");
+    assert.equal(p2.dead, true);
+  }
+
+  // 4. Mina trampa se arma y detona cuando pasa un enemigo
+  {
+    const state = createRoundState(
+      [
+        { slotIndex: 1, charId: "dilan" },
+        { slotIndex: 2, charId: "esteban" },
+      ],
+      MAPS.terraza_medallo,
+      () => 0.5
+    );
+    const [p1, p2] = state.players;
+    p1.x = 150;
+    p1.y = 672;
+    p1.dir = 1;
+    p1.weapon = { weaponId: "mina", ammo: 2 };
+    p2.x = 580;
+    p2.y = 672;
+    stepRound(state, { 1: { shootJustPressed: true }, 2: {} }, () => 0.5);
+    // Dejar que la mina caiga y se arme (35 ticks)
+    for (let t = 0; t < 35; t++) {
+      stepRound(state, { 1: {}, 2: {} }, () => 0.5);
+    }
+    const mine = state.projectiles.find((pr) => pr.type === "mine");
+    assert.ok(mine && mine.armed, "La mina debe armarse tras colocarse");
+    // Mover enemigo sobre la mina -> detona
+    p2.x = mine.x;
+    p2.y = 672;
+    stepRound(state, { 1: {}, 2: {} }, () => 0.5);
+    assert.ok(state.explosions.length >= 1, "La mina debe detonar al pisarla un enemigo");
+    assert.equal(p2.dead, true);
   }
 });

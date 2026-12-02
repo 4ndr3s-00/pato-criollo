@@ -1,5 +1,5 @@
-// Personajes miticos/memes colombianos estilizados para arena tipo Duck Game.
-// Dibujo procedural multi-parte para soportar squash-and-stretch, gestos, y accesorios que vuelan al recibir impacto.
+// Personajes miticos/memes colombianos + crew personalizado (Dilan, Esteban, Daniel, Andres).
+// Dibujo procedural multi-parte con soporte para proporciones personalizadas, animaciones fluidas y accesorios desmontables.
 
 export const PLAYER_SLOT_COLORS = ["#34d399", "#38bdf8", "#f59e0b", "#f472b6"];
 
@@ -108,6 +108,67 @@ export const CHARACTERS = [
     grito: "TINTO CARGADO!",
     voicePitch: 275,
   },
+  {
+    id: "dilan",
+    name: "DILAN",
+    title: "Rizos Largos",
+    color: "#38bdf8",
+    shirtColor: "#cbd5e1", // camisa blanca oscuro
+    pantsColor: "#2563eb", // pantalones azules
+    skinColor: "#7c4a2d",  // moreno
+    hairColor: "#18181b",
+    bodyScaleX: 0.85,      // delgado
+    bodyScaleY: 1.16,      // mas alto
+    hatStyle: "dilan_curls",
+    grito: "WHAT DO YOU GET THAT?",
+    voicePitch: 305,
+  },
+  {
+    id: "esteban",
+    name: "ESTEBAN",
+    title: "La Casita",
+    color: "#3b82f6",
+    shirtColor: "#1d4ed8", // buzo azul
+    pantsColor: "#7dd3fc", // pantalon azul claro
+    skinColor: "#e6b08a",
+    hairColor: "#27272a",
+    bodyScaleX: 1.28,      // mas ancho (gordito)
+    bodyScaleY: 1.0,       // tamano normal
+    hatStyle: "esteban_band",
+    grito: "BETANO MI CASITA",
+    voicePitch: 270,
+  },
+  {
+    id: "daniel",
+    name: "DANIEL",
+    title: "Modo Nocturno",
+    color: "#94a3b8",
+    shirtColor: "#64748b", // buzo gris
+    pantsColor: "#111827", // pantalones negros
+    skinColor: "#7a492c",  // moreno
+    hairColor: "#18181b",
+    bodyScaleX: 0.85,      // delgado
+    bodyScaleY: 1.16,      // alto
+    hatStyle: "daniel_shades",
+    grito: "MILEROTICOS",
+    voicePitch: 295,
+  },
+  {
+    id: "andres",
+    name: "ANDRES",
+    title: "El Arquitecto",
+    color: "#d6c4a0",
+    shirtColor: "#d6c4a0", // buzo beige
+    pantsColor: "#7dd3fc", // pantalon baggie azul claro
+    skinColor: "#e0ab82",
+    hairColor: "#1c1917",
+    bodyScaleX: 1.0,
+    bodyScaleY: 1.0,
+    baggyPants: true,
+    hatStyle: "andres_cap_glasses",
+    grito: "TODO CALCULADO!",
+    voicePitch: 330,
+  },
 ];
 
 export function getCharacterById(id) {
@@ -115,7 +176,7 @@ export function getCharacterById(id) {
 }
 
 /**
- * Dibuja el accesorio caracteristico de cada personaje (usado tanto en la cabeza como cuando sale volando).
+ * Dibuja el accesorio caracteristico de cada personaje (usado en la cabeza y al salir volando).
  */
 export function drawAccessoryProp(ctx, char, x, y, angle = 0, scale = 1) {
   ctx.save();
@@ -125,7 +186,6 @@ export function drawAccessoryProp(ctx, char, x, y, angle = 0, scale = 1) {
 
   switch (char.hatStyle) {
     case "vueltiao": {
-      // Sombrero vueltiao blanco/negro + gafas oscuras
       ctx.fillStyle = "#f8fafc";
       ctx.fillRect(-13, -3, 26, 4);
       ctx.fillStyle = "#18181b";
@@ -137,7 +197,6 @@ export function drawAccessoryProp(ctx, char, x, y, angle = 0, scale = 1) {
       break;
     }
     case "betty_glasses": {
-      // Gafas gruesas de marco oscuro/rojo
       ctx.fillStyle = "#be123c";
       ctx.fillRect(-9, -4, 8, 6);
       ctx.fillRect(1, -4, 8, 6);
@@ -148,7 +207,6 @@ export function drawAccessoryProp(ctx, char, x, y, angle = 0, scale = 1) {
       break;
     }
     case "afro": {
-      // Melena dorada inconfundible + cinta tricolor
       ctx.fillStyle = "#fde047";
       ctx.beginPath();
       ctx.arc(0, -4, 13, 0, Math.PI * 2);
@@ -162,7 +220,6 @@ export function drawAccessoryProp(ctx, char, x, y, angle = 0, scale = 1) {
       break;
     }
     case "frailejon_crown": {
-      // Corona de flores amarillas del frailejon
       ctx.fillStyle = "#16a34a";
       ctx.fillRect(-10, -4, 20, 5);
       ctx.fillStyle = "#fde047";
@@ -174,7 +231,6 @@ export function drawAccessoryProp(ctx, char, x, y, angle = 0, scale = 1) {
       break;
     }
     case "baron_mic": {
-      // Microfono dorado de la patadita de la buena suerte
       ctx.fillStyle = "#334155";
       ctx.fillRect(-2, -1, 4, 9);
       ctx.fillStyle = "#facc15";
@@ -184,7 +240,6 @@ export function drawAccessoryProp(ctx, char, x, y, angle = 0, scale = 1) {
       break;
     }
     case "supero_visor": {
-      // Antifaz / visor de Super O
       ctx.fillStyle = "#dc2626";
       ctx.fillRect(-10, -4, 20, 6);
       ctx.fillStyle = "#38bdf8";
@@ -193,7 +248,6 @@ export function drawAccessoryProp(ctx, char, x, y, angle = 0, scale = 1) {
       break;
     }
     case "paisa_hat": {
-      // Sombrero negro paisa con cinta morada
       ctx.fillStyle = "#18181b";
       ctx.fillRect(-13, -3, 26, 4);
       ctx.fillRect(-8, -10, 16, 7);
@@ -202,12 +256,60 @@ export function drawAccessoryProp(ctx, char, x, y, angle = 0, scale = 1) {
       break;
     }
     case "aguadeno": {
-      // Sombrero aguadeno cafetero con cinta cafe
       ctx.fillStyle = "#fef3c7";
       ctx.fillRect(-14, -3, 28, 4);
       ctx.fillRect(-8, -10, 16, 7);
       ctx.fillStyle = "#78350f";
       ctx.fillRect(-8, -5, 16, 2);
+      break;
+    }
+    case "dilan_curls": {
+      // Rizos largos voluminosos
+      ctx.fillStyle = "#18181b";
+      for (const [cx, cy, r] of [
+        [-6, -4, 4.5],
+        [0, -6, 5],
+        [6, -4, 4.5],
+        [-9, 1, 4],
+        [-9, 6, 3.5],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+    case "esteban_band": {
+      // Cinta / gorrita deportiva azul
+      ctx.fillStyle = "#1e40af";
+      ctx.fillRect(-9, -3, 18, 4);
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(-3, -3, 6, 2);
+      break;
+    }
+    case "daniel_shades": {
+      // Lentes oscuros urbanos
+      ctx.fillStyle = "#09090b";
+      ctx.fillRect(-7, -3, 6, 4);
+      ctx.fillRect(1, -3, 7, 4);
+      ctx.fillRect(-1, -2, 2, 1.5);
+      ctx.fillStyle = "#64748b";
+      ctx.fillRect(2, -2, 2, 1);
+      break;
+    }
+    case "andres_cap_glasses": {
+      // Gorra negra hacia atras (visera hacia -x) + gafas rectangulares
+      ctx.fillStyle = "#09090b";
+      ctx.fillRect(-8, -9, 16, 6);
+      ctx.fillRect(-15, -5, 9, 3); // visera hacia atras
+      ctx.fillStyle = "#3f3f46";
+      ctx.fillRect(-4, -6, 5, 2);  // broche trasero
+      // Gafas rectangulares nitidas
+      ctx.strokeStyle = "#18181b";
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(0, -2, 7, 4.5);
+      ctx.fillStyle = "rgba(186, 230, 253, 0.45)";
+      ctx.fillRect(1, -1, 5, 2.5);
       break;
     }
   }
@@ -217,7 +319,6 @@ export function drawAccessoryProp(ctx, char, x, y, angle = 0, scale = 1) {
 
 /**
  * Dibuja un luchador animado multi-parte estilo Duck Game.
- * El origen (x, y) corresponde al centro inferior (pies sobre el suelo).
  */
 export function drawCharacterSprite(ctx, char, pose) {
   const {
@@ -245,6 +346,9 @@ export function drawCharacterSprite(ctx, char, pose) {
     recoilKick = 0,
   } = pose;
 
+  const scaleX = char.bodyScaleX || 1;
+  const scaleY = char.bodyScaleY || 1;
+
   ctx.save();
   ctx.translate(x, y);
 
@@ -256,7 +360,7 @@ export function drawCharacterSprite(ctx, char, pose) {
     ctx.rotate(leanAngle);
   }
 
-  ctx.scale(dir * squashX, squashY);
+  ctx.scale(dir * squashX * scaleX, squashY * scaleY);
 
   const crouchDrop = crouching && !dead ? 8 : 0;
   const slideOffset = sliding && !dead ? -3 : 0;
@@ -270,7 +374,7 @@ export function drawCharacterSprite(ctx, char, pose) {
     ctx.fill();
   }
 
-  // Capa especial para Super O o poncho para Juan Valdez/Octavio
+  // Capa de Super O
   if (char.id === "supero") {
     ctx.fillStyle = hitFlash ? "#ffffff" : "#b91c1c";
     const capeSwing = onGround ? Math.sin(walkPhase) * 2.5 : 5;
@@ -282,66 +386,74 @@ export function drawCharacterSprite(ctx, char, pose) {
     ctx.fill();
   }
 
-  // Piernas animadas (2 pies estilo Duck Game)
+  // Piernas animadas (pantalon baggie mas ancho para Andres)
   const stride = onGround && !crouching && !sliding ? Math.sin(walkPhase) : 0;
   const liftA = onGround && !crouching ? Math.max(0, -Math.cos(walkPhase)) * 3.5 : !onGround ? 3 : 0;
   const liftB = onGround && !crouching ? Math.max(0, Math.cos(walkPhase)) * 3.5 : !onGround ? 1 : 0;
+  const legW = char.baggyPants ? 7 : 5;
 
   ctx.fillStyle = hitFlash ? "#ffffff" : char.pantsColor;
-  // Pierna trasera
-  ctx.fillRect(-5 - stride * 5, -9 - liftA, 5, 8);
-  // Pierna delantera
-  ctx.fillRect(1 + stride * 5, -9 - liftB, 5, 8);
+  ctx.fillRect(-6 - stride * 5, -9 - liftA, legW, 8);
+  ctx.fillRect(0 + stride * 5, -9 - liftB, legW, 8);
 
-  // Zapatos / patas
+  // Zapatos / tenis
   ctx.fillStyle = hitFlash ? "#ffffff" : "#18181b";
-  ctx.fillRect(-5 - stride * 5, -3 - liftA, 7, 3);
-  ctx.fillRect(1 + stride * 5, -3 - liftB, 7, 3);
+  ctx.fillRect(-6 - stride * 5, -3 - liftA, legW + 1.5, 3);
+  ctx.fillRect(0 + stride * 5, -3 - liftB, legW + 1.5, 3);
 
-  // Torso (mas compacto al agacharse)
+  // Torso
   const bodyTop = crouching ? -20 : -23;
   const bodyH = crouching ? 12 : 15;
   ctx.fillStyle = hitFlash ? "#ffffff" : char.shirtColor;
   ctx.fillRect(-8, bodyTop, 16, bodyH);
 
-  // Detalles distintivos de vestuario
+  // Detalles de ropa
   if (!hitFlash) {
     if (char.id === "diomedes") {
-      // Cadena dorada
       ctx.fillStyle = "#facc15";
       ctx.fillRect(-2, bodyTop + 2, 5, 4);
     } else if (char.id === "elpibe") {
-      // Franja #10
       ctx.fillStyle = "#1d4ed8";
       ctx.fillRect(-7, bodyTop + 3, 14, 3);
     } else if (char.id === "jorgebaron") {
-      // Corbata roja
       ctx.fillStyle = "#dc2626";
       ctx.fillRect(1, bodyTop + 2, 3, 9);
     } else if (char.id === "juanvaldez" || char.id === "octavio") {
-      // Ruana / poncho colombiano
       ctx.fillStyle = char.id === "juanvaldez" ? "#92400e" : "#581c87";
       ctx.fillRect(-9, bodyTop, 18, 9);
       ctx.fillStyle = "#facc15";
       ctx.fillRect(-9, bodyTop + 7, 18, 2);
     } else if (char.id === "frailejon") {
-      // Textura de musgo/hojas
       ctx.fillStyle = "#4ade80";
       ctx.fillRect(-9, bodyTop - 1, 18, bodyH + 2);
       ctx.fillStyle = "#166534";
       ctx.fillRect(-6, bodyTop + 4, 3, 3);
       ctx.fillRect(3, bodyTop + 7, 3, 3);
+    } else if (char.id === "esteban" || char.id === "daniel" || char.id === "andres") {
+      // Detalle de buzo (capucha trasera y bolsillo delantero)
+      ctx.fillStyle = "rgba(0, 0, 0, 0.16)";
+      ctx.fillRect(-9, bodyTop, 5, 4);
+      ctx.fillRect(-4, bodyTop + bodyH - 6, 9, 4);
+    } else if (char.id === "dilan") {
+      // Cuello de camisa
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillRect(-3, bodyTop, 7, 3);
+      ctx.fillRect(1, bodyTop + 3, 1.5, 9);
     }
   }
 
-  // Ruana blindada / armadura si tiene shield
+  // Chaleco / Armadura tactica visible cuando tiene proteccion extra
   if (hasArmor && !hitFlash) {
+    ctx.fillStyle = "rgba(56, 189, 248, 0.85)";
+    ctx.fillRect(-9, bodyTop, 18, bodyH - 2);
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(-6, bodyTop + 3, 12, 6);
     ctx.strokeStyle = "#fde047";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(-9, bodyTop - 1, 18, bodyH + 1);
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(-9, bodyTop, 18, bodyH - 2);
   }
 
-  // Borde sutil del color del jugador para lectura rapida en caos 4P
+  // Borde inferior color de jugador
   if (!dead && slotIndex >= 0 && slotIndex < PLAYER_SLOT_COLORS.length) {
     ctx.fillStyle = PLAYER_SLOT_COLORS[slotIndex];
     ctx.fillRect(-8, bodyTop + bodyH - 2, 16, 2);
@@ -352,13 +464,26 @@ export function drawCharacterSprite(ctx, char, pose) {
   ctx.fillStyle = hitFlash ? "#ffffff" : char.id === "frailejon" ? "#22c55e" : char.skinColor;
   ctx.fillRect(-8, headY - 6, 16, 13);
 
-  // Pelo base segun personaje
+  // Cabello base segun personaje
   if (!hitFlash) {
     ctx.fillStyle = char.hairColor;
     if (char.id === "betty") {
-      // Capul y pelo largo
       ctx.fillRect(-9, headY - 7, 18, 5);
       ctx.fillRect(-9, headY - 3, 4, 10);
+    } else if (char.id === "dilan") {
+      // Rizos largos caidos por detras y los lados (aun si pierde algun rizo de arriba)
+      ctx.fillRect(-10, headY - 6, 5, 16);
+      ctx.beginPath();
+      ctx.arc(-8, headY + 9, 3, 0, Math.PI * 2);
+      ctx.arc(-5, headY + 10, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (char.id === "andres") {
+      // Cabello un poco largo saliendo por debajo de la gorra
+      ctx.fillRect(-9, headY - 5, 5, 12);
+      ctx.fillRect(-8, headY - 7, 15, 3);
+    } else if (char.id === "daniel") {
+      // Cabello corto limpio
+      ctx.fillRect(-8, headY - 7, 16, 3);
     } else if (char.id === "jorgebaron") {
       ctx.fillRect(-8, headY - 7, 16, 4);
     } else if (char.id !== "frailejon") {
@@ -366,7 +491,7 @@ export function drawCharacterSprite(ctx, char, pose) {
     }
   }
 
-  // Ojos expresivos (X si esta muerto)
+  // Ojos
   if (dead) {
     ctx.strokeStyle = "#18181b";
     ctx.lineWidth = 1.6;
@@ -382,7 +507,6 @@ export function drawCharacterSprite(ctx, char, pose) {
     ctx.fillStyle = "#09090b";
     ctx.fillRect(3, headY - 2, 2.5, 2.5);
 
-    // Gafas oscuras fijas de Diomedes (se quitan si perdio sombrero/prop? mantenemos en prop o cara)
     if (char.id === "diomedes" && !hatDetached) {
       ctx.fillStyle = "#09090b";
       ctx.fillRect(0, headY - 3, 7, 3);
@@ -390,7 +514,6 @@ export function drawCharacterSprite(ctx, char, pose) {
       ctx.fillRect(1, headY - 2, 2, 1);
     }
 
-    // Bigote iconico para El Pibe, Octavio, Juan Valdez, Frailejon
     if (
       char.id === "elpibe" ||
       char.id === "octavio" ||
@@ -402,7 +525,7 @@ export function drawCharacterSprite(ctx, char, pose) {
     }
   }
 
-  // Boca animada al hacer Grito/Quack (o sonrisa con brackets de Betty)
+  // Boca animada al gritar
   if (mouthOpen > 0.08 && !dead) {
     ctx.fillStyle = "#7f1d1d";
     ctx.fillRect(2, headY + 3, 6, 2 + mouthOpen * 4);
@@ -416,14 +539,15 @@ export function drawCharacterSprite(ctx, char, pose) {
     ctx.fillRect(5, headY + 3, 1, 2);
   }
 
-  // Accesorio en cabeza (si no ha volado por golpe)
+  // Accesorio en cabeza (desmontable al recibir impacto)
   if (!hatDetached) {
-    if (char.id === "betty") {
-      drawAccessoryProp(ctx, char, 2, headY - 1, 0, 0.85);
-    } else if (char.id === "supero") {
-      drawAccessoryProp(ctx, char, 1, headY - 1, 0, 0.85);
+    if (char.id === "betty" || char.id === "supero" || char.id === "daniel") {
+      drawAccessoryProp(ctx, char, 1.5, headY - 1, 0, 0.88);
+    } else if (char.id === "andres") {
+      drawAccessoryProp(ctx, char, 0, headY - 1, 0, 0.95);
+    } else if (char.id === "dilan") {
+      drawAccessoryProp(ctx, char, 0, headY - 5, 0, 0.98);
     } else if (char.id === "jorgebaron") {
-      // Microfono en la mano cuando no tiene arma
       if (!isHoldingWeapon && !dead) {
         drawAccessoryProp(ctx, char, 9, bodyTop + 4, 0.3, 0.9);
       }
@@ -432,7 +556,7 @@ export function drawCharacterSprite(ctx, char, pose) {
     }
   }
 
-  // Ala / brazo delantero animado (aletear al planear o sostener arma)
+  // Brazo / ala delantera
   const wingFlap = gliding ? Math.sin(performance.now() * 0.045) * 0.9 : Math.sin(walkPhase) * 0.15;
   ctx.save();
   ctx.translate(2, bodyTop + 5);

@@ -249,6 +249,7 @@ export class InputManager {
         moveX,
         up: held.up,
         down: held.down,
+        downJustPressed: just.down,
         jumpHeld: held.jump,
         jumpJustPressed: just.jump,
         shootHeld: held.shoot,

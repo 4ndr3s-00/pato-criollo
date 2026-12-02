@@ -238,17 +238,20 @@ html, body {
   color: var(--muted);
 }
 
-.round-opt {
+.round-opt,
+.map-opt {
   background: transparent;
   border: 1px solid transparent;
   color: var(--text);
   padding: 4px 10px;
   border-radius: 8px;
   font-weight: 800;
+  font-size: 11px;
   cursor: pointer;
 }
 
-.round-opt.active {
+.round-opt.active,
+.map-opt.active {
   background: var(--gold);
   color: #09090b;
 }

@@ -22,7 +22,7 @@
           Personajes miticos colombianos, armas freneticas y tu celular como control remoto en la misma red WiFi.
         </p>
 
-        <canvas id="title-showcase" width="640" height="110"></canvas>
+        <canvas id="title-showcase" width="760" height="114"></canvas>
 
         <div class="title-actions">
           <button type="button" id="btn-start-lobby" class="btn-primary">
@@ -41,11 +41,16 @@
     <section id="screen-lobby" class="screen">
       <header class="lobby-header">
         <div>
-          <span class="badge-map">MAPA: PLAZA CHIMBA &middot; 3 PLATAFORMAS</span>
+          <span class="badge-map" id="lobby-map-subtitle">CLASICO (2P) &middot; 3 PLATAFORMAS</span>
           <h2>SELECCION DE JUGADORES (MIN 2 &middot; MAX 4)</h2>
         </div>
 
         <div class="lobby-settings">
+          <div class="rounds-picker" aria-label="Seleccion de mapa">
+            <span>MAPA:</span>
+            <button type="button" class="map-opt active" data-map="plaza_chimba">PLAZA (CHICO)</button>
+            <button type="button" class="map-opt" data-map="terraza_medallo">TERRAZA (GRANDE)</button>
+          </div>
           <div class="rounds-picker">
             <span>META:</span>
             <button type="button" class="round-opt" data-rounds="3">3</button>
@@ -89,7 +94,7 @@
     <!-- PANTALLA ARENA -->
     <section id="screen-arena" class="screen">
       <div class="arena-topbar">
-        <span class="arena-tag">PLAZA CHIMBA</span>
+        <span class="arena-tag" id="arena-map-label">PLAZA CHIMBA</span>
         <div class="arena-tools">
           <button type="button" id="btn-mute-arena" class="btn-chip" title="Silenciar audio">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

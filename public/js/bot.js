@@ -16,6 +16,7 @@ export function computeBotInput(state, botPlayer, brain, rng = Math.random) {
     right: false,
     up: false,
     down: false,
+    downJustPressed: false,
     jumpHeld: false,
     jumpJustPressed: false,
     shootHeld: false,
@@ -99,9 +100,9 @@ export function computeBotInput(state, botPlayer, brain, rng = Math.random) {
     out.jumpJustPressed = true;
     out.jumpHeld = true;
     brain.jumpCooldown = 32;
-  } else if (dy > 55 && botPlayer.onGround && botPlayer.y < 480 && rng() < 0.05) {
+  } else if (dy > 55 && botPlayer.onPlatform && rng() < 0.08) {
     out.down = true;
-    out.jumpJustPressed = true;
+    out.downJustPressed = true;
   }
 
   // Saltar obstaculos de piso si queda atascado

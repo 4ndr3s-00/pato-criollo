@@ -1,7 +1,7 @@
 // Motor de fisica y combate a 60 Hz fijos (sin dependencias del DOM para poder testear en Node).
-import { ARENA_HEIGHT, ARENA_WIDTH, MAP_DATA } from "./map.js";
+import { MAP_DATA } from "./map.js";
 import { getCharacterById } from "./characters.js";
-import { WEAPONS, createWeaponEntity, pickRandomWeaponId } from "./weapons.js";
+import { WEAPONS, createArmorEntity, createWeaponEntity, pickRandomWeaponId } from "./weapons.js";
 
 export const PHYS = {
   GRAVITY: 0.48,
@@ -15,8 +15,9 @@ export const PHYS = {
   FRICTION_AIR: 0.92,
   COYOTE_TICKS: 6,
   JUMP_BUFFER_TICKS: 6,
-  DROP_THROUGH_TICKS: 10,
+  DROP_THROUGH_TICKS: 12,
   STUN_TICKS: 38,
+  ARMOR_INVULN_TICKS: 24,
   ROUND_GRACE_TICKS: 84,
 };
 
@@ -35,6 +36,7 @@ export function createRoundState(slotsConfig, map = MAP_DATA, rng = Math.random)
       vy: 0,
       dir: spawn.dir,
       onGround: false,
+      onPlatform: false,
       crouching: false,
       sliding: false,
       gliding: false,
@@ -45,6 +47,7 @@ export function createRoundState(slotsConfig, map = MAP_DATA, rng = Math.random)
       jumpBufferTicks: 0,
       dropThroughTicks: 0,
       stunTicks: 0,
+      invulnTicks: 0,
       fireCooldown: 0,
       meleeSwingTicks: 0,
       recoilKick: 0,
@@ -71,6 +74,7 @@ export function createRoundState(slotsConfig, map = MAP_DATA, rng = Math.random)
     w: c.w,
     h: c.h,
     hp: c.hp,
+    lootDropped: false,
     kind: "destructible",
   }));
 
@@ -82,9 +86,20 @@ export function createRoundState(slotsConfig, map = MAP_DATA, rng = Math.random)
     timerTicks: 0,
   }));
 
-  // Arma inicial en cada spawner + 1 ruana blindada opcional aleatoria
+  const armorSpawners = (map.armorSpawners || []).map((sp, idx) => ({
+    index: idx,
+    x: sp.x,
+    y: sp.y,
+    intervalTicks: sp.intervalTicks || 660,
+    timerTicks: 0,
+  }));
+
   const weaponsOnGround = spawners.map((sp) =>
     createWeaponEntity(pickRandomWeaponId(rng), sp.x, sp.y - 12, { spawnerIndex: sp.index })
+  );
+
+  const armorsOnGround = armorSpawners.map((sp) =>
+    createArmorEntity(sp.x, sp.y - 12, { spawnerIndex: sp.index })
   );
 
   return {
@@ -93,12 +108,15 @@ export function createRoundState(slotsConfig, map = MAP_DATA, rng = Math.random)
     players,
     crates,
     spawners,
+    armorSpawners,
     weaponsOnGround,
+    armorsOnGround,
     projectiles: [],
     props: [],
     particles: [],
     casings: [],
     explosions: [],
+    feed: [],
     events: [],
     screenShake: 0,
     hitStopTicks: 0,
@@ -118,10 +136,6 @@ function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
-/**
- * Interseccion de segmento (x1,y1)->(x2,y2) contra AABB rect.
- * Devuelve { t, nx, ny } con t en [0,1] o null si no intersecta.
- */
 export function segmentIntersectsRect(x1, y1, x2, y2, rect) {
   const dx = x2 - x1;
   const dy = y2 - y1;
@@ -179,6 +193,11 @@ function getAllSolids(state) {
   return state.map.solids.concat(activeCrates);
 }
 
+function pushFeed(state, text, color = "#f4f4f5") {
+  state.feed.unshift({ text, color, ticks: 180 });
+  if (state.feed.length > 4) state.feed.length = 4;
+}
+
 function spawnParticles(state, x, y, count, opts = {}, rng = Math.random) {
   const {
     colors = ["#fde047", "#ef4444"],
@@ -225,20 +244,52 @@ function spawnHatProp(state, player, knockVx = 0) {
   state.events.push({ type: "hatPop" });
 }
 
+function maybeDropCrateLoot(state, crate, rng) {
+  if (crate.hp > 0 || crate.lootDropped) return;
+  crate.lootDropped = true;
+  const cx = crate.x + crate.w / 2;
+  const cy = crate.y + crate.h / 2;
+  spawnParticles(state, cx, cy, 14, { colors: ["#b45309", "#d97706", "#78350f"] }, rng);
+
+  if (rng() < 0.38) {
+    state.armorsOnGround.push(createArmorEntity(cx, cy - 6, { vx: (rng() - 0.5) * 2, vy: -3.2 }));
+  } else {
+    state.weaponsOnGround.push(
+      createWeaponEntity(pickRandomWeaponId(rng), cx, cy - 6, {
+        vx: (rng() - 0.5) * 2.5,
+        vy: -3.4,
+      })
+    );
+  }
+}
+
 function killPlayer(state, victim, attackerSlot, impulseVx, impulseVy, rng) {
   if (victim.dead) return;
+  if (victim.invulnTicks > 0) return;
 
   if (victim.hasArmor) {
     victim.hasArmor = false;
-    victim.hitFlashTicks = 8;
-    victim.vx += impulseVx * 0.5;
+    victim.invulnTicks = PHYS.ARMOR_INVULN_TICKS;
+    victim.hitFlashTicks = 12;
+    victim.vx += impulseVx * 0.45;
     victim.vy = -4.2;
-    state.screenShake = Math.max(state.screenShake, 4);
-    spawnParticles(state, victim.x, victim.y - 18, 14, {
-      colors: ["#fde047", "#f8fafc", "#f59e0b"],
+    state.screenShake = Math.max(state.screenShake, 5);
+    state.props.push({
+      kind: "armor_scrap",
+      x: victim.x,
+      y: victim.y - 20,
+      vx: -Math.sign(impulseVx || 1) * 3.2,
+      vy: -4.8,
+      angle: 0,
+      spin: 0.28,
+      life: 240,
+    });
+    spawnParticles(state, victim.x, victim.y - 18, 16, {
+      colors: ["#38bdf8", "#fde047", "#f8fafc"],
       speedMax: 5.5,
     }, rng);
-    state.events.push({ type: "hatPop" });
+    pushFeed(state, `J${victim.slotIndex} ${victim.char.name} PERDIO ARMADURA`, "#38bdf8");
+    state.events.push({ type: "armorBreak" });
     return;
   }
 
@@ -251,7 +302,6 @@ function killPlayer(state, victim, attackerSlot, impulseVx, impulseVy, rng) {
 
   spawnHatProp(state, victim, impulseVx);
 
-  // Soltar arma si tenia una
   if (victim.weapon) {
     state.weaponsOnGround.push(
       createWeaponEntity(victim.weapon.weaponId, victim.x, victim.y - 16, {
@@ -264,7 +314,6 @@ function killPlayer(state, victim, attackerSlot, impulseVx, impulseVy, rng) {
     victim.weapon = null;
   }
 
-  // Plumas / chispas de KO
   spawnParticles(state, victim.x, victim.y - 16, 22, {
     colors: ["#ffffff", victim.char.color, "#fde047", "#ef4444"],
     speedMin: 1.5,
@@ -276,7 +325,12 @@ function killPlayer(state, victim, attackerSlot, impulseVx, impulseVy, rng) {
 
   if (attackerSlot !== null && attackerSlot !== undefined && attackerSlot !== victim.slotIndex) {
     const attacker = state.players.find((p) => p.slotIndex === attackerSlot);
-    if (attacker) attacker.stats.kos += 1;
+    if (attacker) {
+      attacker.stats.kos += 1;
+      pushFeed(state, `${attacker.char.name} -> ${victim.char.name}`, "#fde047");
+    }
+  } else {
+    pushFeed(state, `${victim.char.name} KO`, "#f43f5e");
   }
 
   state.hitStopTicks = Math.max(state.hitStopTicks, 3);
@@ -306,7 +360,7 @@ function triggerExplosion(state, x, y, radius, ownerSlot, rng) {
     const cy = crate.y + crate.h / 2;
     if (Math.hypot(cx - x, cy - y) <= radius + 16) {
       crate.hp = 0;
-      spawnParticles(state, cx, cy, 14, { colors: ["#b45309", "#d97706", "#78350f"] }, rng);
+      maybeDropCrateLoot(state, crate, rng);
     }
   }
 
@@ -334,6 +388,7 @@ function deflectProjectilesWithMachete(state, p, rng) {
     if (b.ownerSlot === p.slotIndex && b.age < 4) continue;
     if (
       b.type !== "grenade" &&
+      b.type !== "mine" &&
       b.x >= reachBox.x &&
       b.x <= reachBox.x + reachBox.w &&
       b.y >= reachBox.y &&
@@ -362,7 +417,7 @@ function fireWeapon(state, p, rng) {
     return;
   }
 
-  if (def.id !== "machete") {
+  if (def.id !== "machete" && def.id !== "chancla") {
     held.ammo -= 1;
   }
   p.fireCooldown = def.cooldown;
@@ -375,7 +430,6 @@ function fireWeapon(state, p, rng) {
   let mx = shoulderX + Math.cos(baseAngle) * def.muzzleX;
   let my = shoulderY + Math.sin(baseAngle) * def.muzzleX + def.muzzleY;
 
-  // Evitar que el canon atraviese muros/cajas al disparar pegado a cobertura
   const solids = getAllSolids(state);
   let barrelHit = null;
   let barrelBestT = 2;
@@ -391,7 +445,6 @@ function fireWeapon(state, p, rng) {
     my = shoulderY + (my - shoulderY) * Math.max(0, barrelBestT - 0.05);
   }
 
-  // Retroceso fisico (en machete es impulso hacia adelante)
   p.vx -= Math.cos(baseAngle) * def.recoil * 0.55;
   state.events.push({ type: "shoot", weaponId: def.id });
 
@@ -403,7 +456,7 @@ function fireWeapon(state, p, rng) {
     for (const crate of state.crates) {
       if (crate.hp > 0 && rectsOverlap(reachBox, crate)) {
         crate.hp -= 1;
-        spawnParticles(state, crate.x + 16, crate.y + 16, 8, { colors: ["#b45309", "#f59e0b"] }, rng);
+        maybeDropCrateLoot(state, crate, rng);
       }
     }
 
@@ -416,7 +469,26 @@ function fireWeapon(state, p, rng) {
     return;
   }
 
-  // Casquillo eyectado en armas de fuego
+  if (def.bulletType === "boomerang") {
+    p.weapon = null; // La chancla sale volando y regresa
+    state.projectiles.push({
+      type: "boomerang",
+      x: mx,
+      y: my,
+      prevX: mx,
+      prevY: my,
+      vx: Math.cos(baseAngle) * def.speed,
+      vy: Math.sin(baseAngle) * def.speed,
+      ownerSlot: p.slotIndex,
+      age: 0,
+      maxAge: 220,
+      returning: false,
+      angle: 0,
+      bouncesLeft: 1,
+    });
+    return;
+  }
+
   if (def.bulletType === "pixel" || def.bulletType === "pellet" || def.bulletType === "sniper") {
     state.casings.push({
       x: shoulderX,
@@ -425,13 +497,12 @@ function fireWeapon(state, p, rng) {
       vy: -2.8 - rng() * 1.5,
       angle: rng() * Math.PI,
       spin: (rng() - 0.5) * 0.4,
-      color: def.id === "escopeta" ? "#dc2626" : "#facc15",
+      color: def.id === "escopeta" || def.id === "doble_canon" ? "#dc2626" : "#facc15",
       life: 90,
     });
   }
 
-  // Fogonazo en boca del canon
-  spawnParticles(state, mx, my, def.id === "escopeta" ? 7 : 3, {
+  spawnParticles(state, mx, my, def.id === "escopeta" || def.id === "doble_canon" ? 7 : 3, {
     colors: ["#fde047", "#ef4444", "#ffffff"],
     speedMin: 1,
     speedMax: 3.4,
@@ -462,6 +533,33 @@ function fireWeapon(state, p, rng) {
         age: 0,
         fuseTicks: def.fuseTicks || 90,
         bouncesLeft: 10,
+      });
+    } else if (def.bulletType === "tejo") {
+      state.projectiles.push({
+        type: "tejo",
+        x: mx,
+        y: my,
+        prevX: mx,
+        prevY: my,
+        vx: vx + p.vx * 0.2,
+        vy: vy - 2.6,
+        ownerSlot: p.slotIndex,
+        age: 0,
+        bouncesLeft: 0,
+      });
+    } else if (def.bulletType === "mine") {
+      state.projectiles.push({
+        type: "mine",
+        x: mx,
+        y: my,
+        prevX: mx,
+        prevY: my,
+        vx: vx + p.vx * 0.2,
+        vy: vy - 2.0,
+        ownerSlot: p.slotIndex,
+        age: 0,
+        armed: false,
+        settled: false,
       });
     } else if (def.bulletType === "flame") {
       state.projectiles.push({
@@ -498,6 +596,7 @@ function fireWeapon(state, p, rng) {
 
 function stepPlayer(state, p, input, solids, rng) {
   if (p.hitFlashTicks > 0) p.hitFlashTicks -= 1;
+  if (p.invulnTicks > 0) p.invulnTicks -= 1;
   if (p.fireCooldown > 0) p.fireCooldown -= 1;
   if (p.meleeSwingTicks > 0) {
     if (!p.dead && p.meleeSwingTicks > 3) {
@@ -513,7 +612,6 @@ function stepPlayer(state, p, input, solids, rng) {
     p.mouthOpen = 0;
   }
 
-  // Suavizar squash & stretch hacia (1,1)
   p.squashX += (1 - p.squashX) * 0.24;
   p.squashY += (1 - p.squashY) * 0.24;
 
@@ -569,24 +667,29 @@ function stepPlayer(state, p, input, solids, rng) {
     p.dir = moveDir > 0 ? 1 : -1;
   }
 
-  // Apuntado sutil arriba/abajo para armas
   const targetAim = canAct && input.up && !input.jumpHeld ? -0.42 : canAct && input.down && !p.onGround ? 0.35 : 0;
   p.aimAngle += (targetAim - p.aimAngle) * 0.35;
 
-  // Agacharse / deslizarse
-  const wantsCrouch = canAct && input.down;
+  // Si esta sobre plataforma atravesable y se agacha (DOWN), atraviesa hacia abajo
+  if (canAct && p.onPlatform && (input.downJustPressed || input.down)) {
+    p.dropThroughTicks = PHYS.DROP_THROUGH_TICKS;
+    p.onGround = false;
+    p.onPlatform = false;
+    p.coyoteTicks = 0;
+  }
+
+  const wantsCrouch = canAct && input.down && !p.onPlatform;
   p.crouching = wantsCrouch && p.onGround;
   p.sliding = p.crouching && Math.abs(p.vx) > 1.8;
 
-  // Aceleracion horizontal (soporta inclinacion analogica de joystick sin superar targetMax por aceleracion propia)
+  const heavyFactor = p.weapon?.weaponId === "ametralladora" && input.shootHeld ? 0.72 : 1;
   const accel = p.onGround ? PHYS.ACCEL_GROUND : PHYS.ACCEL_AIR;
   if (moveDir !== 0 && !p.crouching) {
     const mag = Math.min(1, Math.abs(moveDir));
     const sign = moveDir > 0 ? 1 : -1;
-    const targetMax = PHYS.MAX_RUN * (mag < 1 ? Math.max(0.45, mag) : 1);
+    const targetMax = PHYS.MAX_RUN * heavyFactor * (mag < 1 ? Math.max(0.45, mag) : 1);
     const sameDirection = p.vx === 0 || Math.sign(p.vx) === sign;
     if (sameDirection && Math.abs(p.vx) > targetMax) {
-      // Desacelerar suavemente hacia targetMax tras retroceso o impulso externo
       p.vx = sign * Math.max(targetMax, Math.abs(p.vx) - 0.35);
     } else {
       const nextVx = p.vx + sign * accel * (mag < 1 ? Math.max(0.55, mag) : 1);
@@ -598,7 +701,6 @@ function stepPlayer(state, p, input, solids, rng) {
     if (Math.abs(p.vx) < 0.08) p.vx = 0;
   }
 
-  // Polvo en pies al correr o frenar
   if (p.onGround && Math.abs(p.vx) > 2.2 && state.tick % 5 === 0) {
     state.particles.push({
       x: p.x - p.dir * 6,
@@ -613,7 +715,6 @@ function stepPlayer(state, p, input, solids, rng) {
     });
   }
 
-  // Coyote time & jump buffer
   if (p.onGround) {
     p.coyoteTicks = PHYS.COYOTE_TICKS;
   } else if (p.coyoteTicks > 0) {
@@ -621,10 +722,10 @@ function stepPlayer(state, p, input, solids, rng) {
   }
 
   if (canAct && input.jumpJustPressed) {
-    if (input.down && p.onGround) {
-      // Bajar por plataforma atravesable
+    if (input.down && p.onPlatform) {
       p.dropThroughTicks = PHYS.DROP_THROUGH_TICKS;
       p.onGround = false;
+      p.onPlatform = false;
       p.coyoteTicks = 0;
     } else {
       p.jumpBufferTicks = PHYS.JUMP_BUFFER_TICKS;
@@ -636,6 +737,7 @@ function stepPlayer(state, p, input, solids, rng) {
   if (p.jumpBufferTicks > 0 && p.coyoteTicks > 0) {
     p.vy = PHYS.JUMP_VEL;
     p.onGround = false;
+    p.onPlatform = false;
     p.coyoteTicks = 0;
     p.jumpBufferTicks = 0;
     p.squashX = 0.82;
@@ -653,12 +755,10 @@ function stepPlayer(state, p, input, solids, rng) {
     }, rng);
   }
 
-  // Salto variable al soltar boton pronto
   if (!input.jumpHeld && p.vy < -3.2) {
     p.vy *= 0.58;
   }
 
-  // Planeo / aleteo tipo Duck Game al mantener Jump cayendo
   p.gliding = canAct && !p.onGround && p.vy > 0 && input.jumpHeld;
   p.vy += PHYS.GRAVITY;
   const capFall = p.gliding ? PHYS.GLIDE_MAX_FALL : PHYS.MAX_FALL;
@@ -667,7 +767,6 @@ function stepPlayer(state, p, input, solids, rng) {
     state.events.push({ type: "flutter" });
   }
 
-  // Movimiento eje X
   p.x += p.vx;
   let box = getPlayerBox(p);
   for (const s of solids) {
@@ -682,11 +781,11 @@ function stepPlayer(state, p, input, solids, rng) {
     }
   }
 
-  // Movimiento eje Y
   const prevY = p.y;
   const prevVy = p.vy;
   p.y += p.vy;
   p.onGround = false;
+  p.onPlatform = false;
   box = getPlayerBox(p);
 
   for (const s of solids) {
@@ -695,6 +794,7 @@ function stepPlayer(state, p, input, solids, rng) {
         p.y = s.y;
         p.vy = 0;
         p.onGround = true;
+        p.onPlatform = false;
       } else {
         p.y = s.y + s.h + box.h;
         p.vy = 0;
@@ -703,7 +803,6 @@ function stepPlayer(state, p, input, solids, rng) {
     }
   }
 
-  // Plataformas atravesables desde abajo
   if (!p.onGround && p.vy >= 0 && p.dropThroughTicks <= 0) {
     for (const plat of state.map.platforms) {
       if (
@@ -715,6 +814,7 @@ function stepPlayer(state, p, input, solids, rng) {
         p.y = plat.y;
         p.vy = 0;
         p.onGround = true;
+        p.onPlatform = true;
         break;
       }
     }
@@ -725,7 +825,6 @@ function stepPlayer(state, p, input, solids, rng) {
     p.squashY = 0.76;
   }
 
-  // Fase de caminata fluida e inclinacion
   if (p.onGround && Math.abs(p.vx) > 0.25 && !p.crouching) {
     p.walkPhase += Math.abs(p.vx) * 0.22;
   } else if (p.onGround) {
@@ -778,6 +877,51 @@ function stepPlayer(state, p, input, solids, rng) {
   }
 }
 
+function stepArmors(state, solids, rng) {
+  for (let i = state.armorsOnGround.length - 1; i >= 0; i--) {
+    const a = state.armorsOnGround[i];
+    a.vy = Math.min(PHYS.MAX_FALL, a.vy + 0.4);
+    const prevY = a.y;
+    a.x += a.vx;
+    a.y += a.vy;
+
+    const aBox = { x: a.x - 8, y: a.y - 8, w: 16, h: 16 };
+    for (const s of solids) {
+      if (rectsOverlap(aBox, s)) {
+        if (a.vy > 0 && prevY + 8 <= s.y + 4) {
+          a.y = s.y - 8;
+          a.vy = 0;
+          a.vx *= 0.6;
+        } else {
+          a.vx = -a.vx * 0.5;
+        }
+      }
+    }
+    if (a.vy >= 0) {
+      for (const plat of state.map.platforms) {
+        if (prevY + 8 <= plat.y + 2 && a.y + 8 >= plat.y && a.x >= plat.x && a.x <= plat.x + plat.w) {
+          a.y = plat.y - 8;
+          a.vy = 0;
+          a.vx *= 0.6;
+        }
+      }
+    }
+
+    // Equipar armadura al tocarla si el jugador no lleva una
+    for (const p of state.players) {
+      if (p.dead || p.hasArmor) continue;
+      if (rectsOverlap(aBox, getPlayerBox(p))) {
+        p.hasArmor = true;
+        state.armorsOnGround.splice(i, 1);
+        state.events.push({ type: "armorPickup" });
+        pushFeed(state, `J${p.slotIndex} ${p.char.name} + ARMADURA`, "#38bdf8");
+        spawnParticles(state, p.x, p.y - 18, 10, { colors: ["#38bdf8", "#fde047", "#ffffff"] }, rng);
+        break;
+      }
+    }
+  }
+}
+
 function stepGroundWeapons(state, solids, rng) {
   for (let i = state.weaponsOnGround.length - 1; i >= 0; i--) {
     const w = state.weaponsOnGround[i];
@@ -788,7 +932,6 @@ function stepGroundWeapons(state, solids, rng) {
 
     const wBox = { x: w.x - 8, y: w.y - 6, w: 16, h: 12 };
 
-    // Colision con paredes/piso
     for (const s of solids) {
       if (rectsOverlap(wBox, s)) {
         if (w.vy > 0 && w.y - w.vy <= s.y + 6) {
@@ -809,7 +952,6 @@ function stepGroundWeapons(state, solids, rng) {
       }
     }
 
-    // Plataformas atravesables
     if (w.vy >= 0) {
       for (const plat of state.map.platforms) {
         if (w.y - w.vy <= plat.y + 2 && w.y >= plat.y && w.x >= plat.x && w.x <= plat.x + plat.w) {
@@ -823,7 +965,6 @@ function stepGroundWeapons(state, solids, rng) {
       }
     }
 
-    // Impacto de arma lanzada a otro jugador -> aturde y quita sombrero
     if (w.throwActive && Math.hypot(w.vx, w.vy) > 3.2) {
       for (const p of state.players) {
         if (p.dead || p.slotIndex === w.thrownBy) continue;
@@ -857,6 +998,9 @@ function stepGroundWeapons(state, solids, rng) {
 }
 
 function stepProjectiles(state, solids, rng) {
+  const maxW = state.map.width || 960;
+  const maxH = state.map.height || 540;
+
   for (let i = state.projectiles.length - 1; i >= 0; i--) {
     const b = state.projectiles[i];
     b.age += 1;
@@ -895,6 +1039,163 @@ function stepProjectiles(state, solids, rng) {
       if (b.fuseTicks <= 0) {
         state.projectiles.splice(i, 1);
         triggerExplosion(state, b.x, b.y, 76, b.ownerSlot, rng);
+      }
+      continue;
+    }
+
+    if (b.type === "tejo") {
+      b.vy = Math.min(PHYS.MAX_FALL, b.vy + 0.24);
+      const nextX = b.x + b.vx;
+      const nextY = b.y + b.vy;
+      let impacted = false;
+
+      for (const p of state.players) {
+        if (p.dead || (p.slotIndex === b.ownerSlot && b.age < 5)) continue;
+        if (segmentIntersectsRect(b.prevX, b.prevY, nextX, nextY, getPlayerBox(p))) {
+          impacted = true;
+          break;
+        }
+      }
+      if (!impacted) {
+        for (const s of solids) {
+          if (segmentIntersectsRect(b.prevX, b.prevY, nextX, nextY, s)) {
+            impacted = true;
+            break;
+          }
+        }
+      }
+      if (!impacted && b.vy >= 0) {
+        for (const plat of state.map.platforms) {
+          if (b.prevY <= plat.y + 2 && nextY >= plat.y && nextX >= plat.x && nextX <= plat.x + plat.w) {
+            impacted = true;
+            break;
+          }
+        }
+      }
+
+      if (impacted) {
+        state.projectiles.splice(i, 1);
+        triggerExplosion(state, nextX, nextY, 64, b.ownerSlot, rng);
+      } else {
+        b.x = nextX;
+        b.y = nextY;
+      }
+      continue;
+    }
+
+    if (b.type === "mine") {
+      if (!b.settled) {
+        b.vy = Math.min(PHYS.MAX_FALL, b.vy + 0.36);
+        b.x += b.vx;
+        for (const s of solids) {
+          if (b.x + 5 > s.x && b.x - 5 < s.x + s.w && b.y + 3 > s.y && b.y - 3 < s.y + s.h) {
+            b.x = b.prevX;
+            b.vx = -b.vx * 0.3;
+          }
+        }
+        b.y += b.vy;
+        for (const s of solids) {
+          if (b.x + 5 > s.x && b.x - 5 < s.x + s.w && b.y + 3 > s.y && b.y - 3 < s.y + s.h) {
+            if (b.vy >= 0) {
+              b.y = s.y - 3;
+              b.vy = 0;
+              b.vx = 0;
+              b.settled = true;
+            }
+          }
+        }
+        if (b.vy >= 0) {
+          for (const plat of state.map.platforms) {
+            if (b.prevY <= plat.y + 2 && b.y + 3 >= plat.y && b.x >= plat.x && b.x <= plat.x + plat.w) {
+              b.y = plat.y - 3;
+              b.vy = 0;
+              b.vx = 0;
+              b.settled = true;
+            }
+          }
+        }
+      }
+      if (b.age >= 28) b.armed = true;
+      if (b.armed) {
+        for (const p of state.players) {
+          if (p.dead) continue;
+          if (p.slotIndex === b.ownerSlot && b.age < 55) continue;
+          if (Math.hypot(p.x - b.x, p.y - 10 - b.y) <= 22) {
+            state.projectiles.splice(i, 1);
+            triggerExplosion(state, b.x, b.y, 70, b.ownerSlot, rng);
+            break;
+          }
+        }
+      }
+      continue;
+    }
+
+    if (b.type === "boomerang") {
+      b.angle += 0.45;
+      const owner = state.players.find((pl) => pl.slotIndex === b.ownerSlot);
+      if (b.age >= 22) b.returning = true;
+
+      if (b.returning && owner && !owner.dead) {
+        const tx = owner.x - b.x;
+        const ty = owner.y - 18 - b.y;
+        const d = Math.hypot(tx, ty);
+        if (d < 22) {
+          state.projectiles.splice(i, 1);
+          if (!owner.weapon) {
+            owner.weapon = { weaponId: "chancla", ammo: 999 };
+            state.events.push({ type: "pickup" });
+          } else {
+            state.weaponsOnGround.push(createWeaponEntity("chancla", owner.x, owner.y - 10, {}));
+          }
+          continue;
+        }
+        const desiredVx = (tx / d) * 10.5;
+        const desiredVy = (ty / d) * 10.5;
+        b.vx += (desiredVx - b.vx) * 0.16;
+        b.vy += (desiredVy - b.vy) * 0.16;
+      } else if (b.returning) {
+        state.projectiles.splice(i, 1);
+        state.weaponsOnGround.push(createWeaponEntity("chancla", b.x, b.y, { vx: b.vx * 0.3, vy: -2 }));
+        continue;
+      }
+
+      const nextX = b.x + b.vx;
+      const nextY = b.y + b.vy;
+
+      for (const p of state.players) {
+        if (p.dead) continue;
+        if (p.slotIndex === b.ownerSlot && !b.returning) continue;
+        if (p.slotIndex === b.ownerSlot && b.returning) continue;
+        if (segmentIntersectsRect(b.prevX, b.prevY, nextX, nextY, getPlayerBox(p))) {
+          killPlayer(state, p, b.ownerSlot, b.vx, -3, rng);
+          b.returning = true;
+          break;
+        }
+      }
+
+      let hitWall = false;
+      for (const s of solids) {
+        const hit = segmentIntersectsRect(b.prevX, b.prevY, nextX, nextY, s);
+        if (hit) {
+          if (s.kind === "destructible") {
+            s.hp -= 1;
+            maybeDropCrateLoot(state, s, rng);
+          }
+          b.vx = -b.vx * 0.6;
+          b.vy = -b.vy * 0.6;
+          b.returning = true;
+          hitWall = true;
+          state.events.push({ type: "ricochet" });
+          break;
+        }
+      }
+      if (!hitWall) {
+        b.x = nextX;
+        b.y = nextY;
+      }
+      if (b.age >= b.maxAge) {
+        state.projectiles.splice(i, 1);
+        state.weaponsOnGround.push(createWeaponEntity("chancla", b.x, b.y, {}));
       }
       continue;
     }
@@ -946,7 +1247,6 @@ function stepProjectiles(state, solids, rng) {
     const nextX = b.x + b.vx;
     const nextY = b.y + b.vy;
 
-    // Barrido continuo contra jugadores vivos
     let hitPlayer = null;
     let bestPt = 2;
     for (const p of state.players) {
@@ -960,7 +1260,6 @@ function stepProjectiles(state, solids, rng) {
       }
     }
 
-    // Barrido continuo contra solidos y cajas
     let hitSolid = null;
     let bestSt = 2;
     for (const s of solids) {
@@ -979,6 +1278,25 @@ function stepProjectiles(state, solids, rng) {
         triggerExplosion(state, hx, hy, 86, b.ownerSlot, rng);
         continue;
       }
+      if (b.type === "taser") {
+        const target = hitPlayer.p;
+        target.stunTicks = PHYS.STUN_TICKS + 16;
+        target.hitFlashTicks = 8;
+        spawnParticles(state, hx, hy, 12, { colors: ["#38bdf8", "#fde047", "#ffffff"] }, rng);
+        if (target.weapon) {
+          state.weaponsOnGround.push(
+            createWeaponEntity(target.weapon.weaponId, target.x, target.y - 16, {
+              ammo: target.weapon.ammo,
+              vx: Math.sign(b.vx) * 3.5,
+              vy: -4,
+            })
+          );
+          target.weapon = null;
+        }
+        killPlayer(state, target, b.ownerSlot, b.vx, b.vy, rng);
+        state.projectiles.splice(i, 1);
+        continue;
+      }
       killPlayer(state, hitPlayer.p, b.ownerSlot, b.vx, b.vy, rng);
       if (!b.piercing) {
         state.projectiles.splice(i, 1);
@@ -992,7 +1310,7 @@ function stepProjectiles(state, solids, rng) {
 
       if (hitSolid.s.kind === "destructible") {
         hitSolid.s.hp -= 1;
-        spawnParticles(state, hx, hy, 7, { colors: ["#b45309", "#f59e0b", "#78350f"] }, rng);
+        maybeDropCrateLoot(state, hitSolid.s, rng);
         if (b.piercing) {
           b.x = nextX;
           b.y = nextY;
@@ -1034,9 +1352,9 @@ function stepProjectiles(state, solids, rng) {
     if (
       b.age >= b.maxAge ||
       b.x < -40 ||
-      b.x > ARENA_WIDTH + 40 ||
+      b.x > maxW + 40 ||
       b.y < -40 ||
-      b.y > ARENA_HEIGHT + 40
+      b.y > maxH + 40
     ) {
       state.projectiles.splice(i, 1);
     }
@@ -1096,9 +1414,14 @@ function stepPropsAndEffects(state, solids) {
     state.explosions[i].ticks -= 1;
     if (state.explosions[i].ticks <= 0) state.explosions.splice(i, 1);
   }
+
+  for (let i = state.feed.length - 1; i >= 0; i--) {
+    state.feed[i].ticks -= 1;
+    if (state.feed[i].ticks <= 0) state.feed.splice(i, 1);
+  }
 }
 
-function stepWeaponSpawners(state, rng) {
+function stepSpawners(state, rng) {
   for (const sp of state.spawners) {
     const hasNearby = state.weaponsOnGround.some(
       (w) => w.ammo > 0 && Math.hypot(w.x - sp.x, w.y - sp.y) < 30
@@ -1116,6 +1439,35 @@ function stepWeaponSpawners(state, rng) {
           })
         );
       }
+    }
+  }
+
+  for (const asp of state.armorSpawners) {
+    const hasNearby = state.armorsOnGround.some(
+      (a) => Math.hypot(a.x - asp.x, a.y - asp.y) < 28
+    );
+    if (hasNearby) {
+      asp.timerTicks = 0;
+    } else {
+      asp.timerTicks += 1;
+      if (asp.timerTicks >= asp.intervalTicks) {
+        asp.timerTicks = 0;
+        state.armorsOnGround.push(
+          createArmorEntity(asp.x, asp.y - 14, { vy: -2.0, spawnerIndex: asp.index })
+        );
+      }
+    }
+  }
+
+  // Paquete aereo periodico cada ~22s para evitar empates largos
+  if (state.tick > 0 && state.tick % 1320 === 0) {
+    const dropX = (state.map.width || 960) * (0.25 + rng() * 0.5);
+    if (rng() < 0.45) {
+      state.armorsOnGround.push(createArmorEntity(dropX, 38, { vy: 0.5 }));
+      pushFeed(state, "SUMINISTRO: ARMADURA EN CAMINO", "#38bdf8");
+    } else {
+      state.weaponsOnGround.push(createWeaponEntity(pickRandomWeaponId(rng), dropX, 38, { vy: 0.5 }));
+      pushFeed(state, "SUMINISTRO: ARMA EN CAMINO", "#fde047");
     }
   }
 }
@@ -1140,12 +1492,12 @@ export function stepRound(state, inputsBySlot, rng = Math.random) {
     stepPlayer(state, p, input, solids, rng);
   }
 
+  stepArmors(state, solids, rng);
   stepGroundWeapons(state, solids, rng);
   stepProjectiles(state, solids, rng);
   stepPropsAndEffects(state, solids);
-  stepWeaponSpawners(state, rng);
+  stepSpawners(state, rng);
 
-  // Ventana de gracia Duck Game para permitir empates / doble KO
   const alive = state.players.filter((p) => !p.dead);
   if (!state.roundEnded) {
     if (alive.length <= 1) {

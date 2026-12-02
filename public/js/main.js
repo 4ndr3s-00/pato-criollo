@@ -1,5 +1,5 @@
 import { CHARACTERS, PLAYER_SLOT_COLORS, drawCharacterSprite, getCharacterById } from "./characters.js";
-import { MAP_DATA } from "./map.js";
+import { MAPS, getMapById } from "./map.js";
 import { audio } from "./audio.js";
 import { InputManager } from "./input.js";
 import { createRoundState, stepRound } from "./physics.js";
@@ -29,14 +29,16 @@ const pauseModal = document.getElementById("pause-modal");
 
 let currentScreen = "title";
 let targetWins = 5;
+let selectedMapId = "plaza_chimba";
+let manualMapSelection = false;
 let paused = false;
 
 // Estado de los 4 slots (minimo 2 activos para pelear, maximo 4)
 const slots = [
-  { slotIndex: 1, mode: "human", charIdx: 0, ready: true, phoneConnected: false },
-  { slotIndex: 2, mode: "human", charIdx: 1, ready: true, phoneConnected: false },
-  { slotIndex: 3, mode: "empty", charIdx: 2, ready: false, phoneConnected: false },
-  { slotIndex: 4, mode: "empty", charIdx: 3, ready: false, phoneConnected: false },
+  { slotIndex: 1, mode: "human", charIdx: 11, ready: true, phoneConnected: false }, // Andres
+  { slotIndex: 2, mode: "human", charIdx: 8, ready: true, phoneConnected: false },  // Dilan
+  { slotIndex: 3, mode: "empty", charIdx: 9, ready: false, phoneConnected: false }, // Esteban
+  { slotIndex: 4, mode: "empty", charIdx: 10, ready: false, phoneConnected: false },// Daniel
 ];
 
 let matchWins = { 1: 0, 2: 0, 3: 0, 4: 0 };
@@ -88,6 +90,16 @@ function updateLobbyValidation() {
   lobbyValidationEl.textContent = valid
     ? `${active.length} jugadores listos`
     : "Minimo 2 jugadores para iniciar";
+
+  if (!manualMapSelection) {
+    selectedMapId = active.length >= 3 ? "terraza_medallo" : "plaza_chimba";
+  }
+  const activeMap = getMapById(selectedMapId);
+  const subEl = document.getElementById("lobby-map-subtitle");
+  if (subEl) subEl.textContent = `${activeMap.name} · ${activeMap.subtitle}`;
+  document.querySelectorAll(".map-opt").forEach((b) => {
+    b.classList.toggle("active", b.dataset.map === selectedMapId);
+  });
 }
 
 function renderLobby() {
@@ -193,7 +205,11 @@ function syncRemoteMetadata() {
       ready: s.ready,
       alive: p ? !p.dead : true,
       wins: matchWins[s.slotIndex] || 0,
-      weaponName: p?.weapon ? p.weapon.weaponId.toUpperCase() : "",
+      weaponName: p?.weapon
+        ? (p.hasArmor ? "ARM · " : "") + p.weapon.weaponId.toUpperCase()
+        : p?.hasArmor
+          ? "CON ARMADURA"
+          : "",
     };
   });
   window.PatoRemote.syncSlots(payload);
@@ -306,7 +322,13 @@ function beginRound() {
     charId: CHARACTERS[s.charIdx].id,
     isBot: s.mode === "bot",
   }));
-  roundState = createRoundState(active, MAP_DATA);
+  const map = getMapById(selectedMapId);
+  arenaCanvas.width = map.width;
+  arenaCanvas.height = map.height;
+  const mapLabel = document.getElementById("arena-map-label");
+  if (mapLabel) mapLabel.textContent = map.name;
+
+  roundState = createRoundState(active, map);
   botBrains = createBotBrains(roundState.players);
   introTicks = 42;
   postRoundTicks = 0;
@@ -334,7 +356,8 @@ function showChampionScreen(winnerSlot) {
 
   document.getElementById("champion-name").textContent = `J${winnerCfg.slotIndex} · ${char.name}`;
   document.getElementById("champion-name").style.color = char.color;
-  document.getElementById("champion-subtitle").textContent = `${char.title} domina Plaza Chimba con ${matchWins[winnerCfg.slotIndex]} rondas ganadas.`;
+  const mapName = getMapById(selectedMapId).name;
+  document.getElementById("champion-subtitle").textContent = `${char.title} domina ${mapName} con ${matchWins[winnerCfg.slotIndex]} rondas ganadas.`;
 
   const standingsEl = document.getElementById("champion-standings");
   standingsEl.innerHTML = "";
@@ -365,6 +388,8 @@ function processSoundEvents(events) {
       case "jump": audio.playJump(); break;
       case "flutter": audio.playFlutter(); break;
       case "pickup": audio.playPickup(); break;
+      case "armorPickup": audio.playArmorPickup(); break;
+      case "armorBreak": audio.playArmorBreak(); break;
       case "throw": audio.playThrow(); break;
       case "emptyClick": audio.playEmptyClick(); break;
       case "shoot": audio.playShoot(ev.weaponId); break;
@@ -402,6 +427,16 @@ document.getElementById("btn-back-lobby").addEventListener("click", () => {
 document.getElementById("btn-rematch").addEventListener("click", () => startMatch());
 document.getElementById("btn-champ-lobby").addEventListener("click", () => showScreen("lobby"));
 
+document.querySelectorAll(".map-opt").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const id = btn.dataset.map;
+    if (!MAPS[id]) return;
+    selectedMapId = id;
+    manualMapSelection = true;
+    updateLobbyValidation();
+  });
+});
+
 document.querySelectorAll(".round-opt").forEach((btn) => {
   btn.addEventListener("click", () => {
     targetWins = Number(btn.dataset.rounds) || 5;
@@ -433,13 +468,14 @@ function tickTitleShowcase(now) {
   const ctx = titleShowcaseCtx;
   ctx.clearRect(0, 0, titleShowcaseCanvas.width, titleShowcaseCanvas.height);
   const t = now * 0.004;
+  const stepX = (titleShowcaseCanvas.width - 72) / Math.max(1, CHARACTERS.length - 1);
   for (let i = 0; i < CHARACTERS.length; i++) {
     const ch = CHARACTERS[i];
-    const x = 44 + i * 78;
-    const bounce = Math.abs(Math.sin(t + i * 0.7)) * 7;
+    const x = 36 + i * stepX;
+    const bounce = Math.abs(Math.sin(t + i * 0.65)) * 7;
     drawCharacterSprite(ctx, ch, {
       x,
-      y: 86 - bounce,
+      y: 92 - bounce,
       dir: i % 2 === 0 ? 1 : -1,
       walkPhase: t * 2 + i,
       onGround: bounce < 1.5,

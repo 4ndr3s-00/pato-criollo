@@ -1,5 +1,5 @@
-// Arsenal variado estilo Duck Game + sabor colombiano.
-// Las balas son pixeles/trazos de alto contraste que pulsan entre amarillo y rojo.
+// Arsenal variado estilo Duck Game + sabor colombiano (17 armas distintas) + Armadura tactica.
+// Las balas estandar son pixeles de alto contraste que pulsan entre amarillo y rojo.
 
 export const WEAPONS = {
   pistola: {
@@ -18,6 +18,22 @@ export const WEAPONS = {
     muzzleY: -3,
     color: "#94a3b8",
   },
+  pistola_doble: {
+    id: "pistola_doble",
+    name: "DUAL AKIMBO",
+    shortName: "DUAL",
+    ammo: 18,
+    cooldown: 8,
+    speed: 14.5,
+    spread: 0.09,
+    recoil: 2.0,
+    pelletCount: 2,
+    bulletType: "pixel",
+    auto: false,
+    muzzleX: 16,
+    muzzleY: -3,
+    color: "#e2e8f0",
+  },
   escopeta: {
     id: "escopeta",
     name: "ESCOPETA",
@@ -34,6 +50,22 @@ export const WEAPONS = {
     muzzleY: -3,
     color: "#78350f",
   },
+  doble_canon: {
+    id: "doble_canon",
+    name: "DOBLE CANON",
+    shortName: "DOBLE",
+    ammo: 2,
+    cooldown: 36,
+    speed: 13,
+    spread: 0.34,
+    recoil: 9.2,
+    pelletCount: 10,
+    bulletType: "pellet",
+    auto: false,
+    muzzleX: 21,
+    muzzleY: -3,
+    color: "#713f12",
+  },
   subfusil: {
     id: "subfusil",
     name: "METRALLETA",
@@ -49,6 +81,22 @@ export const WEAPONS = {
     muzzleX: 15,
     muzzleY: -2,
     color: "#334155",
+  },
+  ametralladora: {
+    id: "ametralladora",
+    name: "GATLING MINIGUN",
+    shortName: "MINIGUN",
+    ammo: 45,
+    cooldown: 3,
+    speed: 14,
+    spread: 0.2,
+    recoil: 1.9,
+    pelletCount: 1,
+    bulletType: "pixel",
+    auto: true,
+    muzzleX: 24,
+    muzzleY: -2,
+    color: "#475569",
   },
   francotirador: {
     id: "francotirador",
@@ -102,6 +150,38 @@ export const WEAPONS = {
     muzzleY: -2,
     color: "#15803d",
   },
+  tejo: {
+    id: "tejo",
+    name: "TEJO EXPLOSIVO",
+    shortName: "TEJO",
+    ammo: 3,
+    cooldown: 28,
+    speed: 10.2,
+    spread: 0.03,
+    recoil: 2.2,
+    pelletCount: 1,
+    bulletType: "tejo",
+    auto: false,
+    muzzleX: 14,
+    muzzleY: -3,
+    color: "#eab308",
+  },
+  mina: {
+    id: "mina",
+    name: "MINA TRAMPA",
+    shortName: "MINA",
+    ammo: 2,
+    cooldown: 28,
+    speed: 4.6,
+    spread: 0.02,
+    recoil: 0.4,
+    pelletCount: 1,
+    bulletType: "mine",
+    auto: false,
+    muzzleX: 12,
+    muzzleY: -2,
+    color: "#dc2626",
+  },
   lanzallamas: {
     id: "lanzallamas",
     name: "FOGON",
@@ -135,6 +215,22 @@ export const WEAPONS = {
     muzzleY: -3,
     color: "#0284c7",
   },
+  taser: {
+    id: "taser",
+    name: "TASER CHOCADOR",
+    shortName: "TASER",
+    ammo: 6,
+    cooldown: 22,
+    speed: 15,
+    spread: 0.03,
+    recoil: 1.5,
+    pelletCount: 1,
+    bulletType: "taser",
+    auto: false,
+    muzzleX: 16,
+    muzzleY: -3,
+    color: "#06b6d4",
+  },
   machete: {
     id: "machete",
     name: "MACHETE CRIOLLO",
@@ -150,6 +246,22 @@ export const WEAPONS = {
     muzzleX: 20,
     muzzleY: -4,
     color: "#cbd5e1",
+  },
+  chancla: {
+    id: "chancla",
+    name: "LA CHANCLA",
+    shortName: "CHANCLA",
+    ammo: 999,
+    cooldown: 32,
+    speed: 9.8,
+    spread: 0.01,
+    recoil: 1.2,
+    pelletCount: 1,
+    bulletType: "boomerang",
+    auto: false,
+    muzzleX: 14,
+    muzzleY: -3,
+    color: "#f43f5e",
   },
   volador: {
     id: "volador",
@@ -195,6 +307,38 @@ export function createWeaponEntity(weaponId, x, y, opts = {}) {
   };
 }
 
+export function createArmorEntity(x, y, opts = {}) {
+  return {
+    id: opts.uid || Math.random().toString(36).slice(2, 10),
+    x,
+    y,
+    vx: opts.vx || 0,
+    vy: opts.vy || 0,
+    spawnerIndex: opts.spawnerIndex ?? null,
+  };
+}
+
+export function drawArmorSprite(ctx, x, y, tick = 0) {
+  ctx.save();
+  ctx.translate(x, y);
+  const glow = 0.25 + 0.18 * Math.sin(tick * 0.12);
+  ctx.fillStyle = `rgba(56, 189, 248, ${glow.toFixed(2)})`;
+  ctx.beginPath();
+  ctx.arc(0, -2, 13, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Chaleco tactico azul/dorado
+  ctx.fillStyle = "#0284c7";
+  ctx.fillRect(-8, -9, 16, 14);
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(-5, -5, 10, 7);
+  ctx.fillStyle = "#fde047";
+  ctx.fillRect(-8, -9, 4, 3);
+  ctx.fillRect(4, -9, 4, 3);
+  ctx.fillRect(-2, -3, 4, 3);
+  ctx.restore();
+}
+
 /**
  * Dibuja la silueta limpia y legible de cada arma.
  */
@@ -212,6 +356,14 @@ export function drawWeaponSprite(ctx, weaponId, x, y, dir = 1, angle = 0, recoil
       ctx.fillStyle = "#334155";
       ctx.fillRect(-2, -1, 5, 6);
       break;
+    case "pistola_doble":
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(-3, -6, 13, 3.5);
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillRect(-1, -2, 13, 3.5);
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(-2, 1, 4, 5);
+      break;
     case "escopeta":
       ctx.fillStyle = "#92400e";
       ctx.fillRect(-7, -3, 9, 5);
@@ -219,6 +371,15 @@ export function drawWeaponSprite(ctx, weaponId, x, y, dir = 1, angle = 0, recoil
       ctx.fillRect(0, -5, 18, 4);
       ctx.fillStyle = "#b45309";
       ctx.fillRect(6, -1, 7, 3);
+      break;
+    case "doble_canon":
+      ctx.fillStyle = "#713f12";
+      ctx.fillRect(-8, -3, 9, 5);
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(0, -6, 18, 3);
+      ctx.fillRect(0, -2, 18, 3);
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(15, -6, 3, 7);
       break;
     case "subfusil":
       ctx.fillStyle = "#1e293b";
@@ -228,6 +389,16 @@ export function drawWeaponSprite(ctx, weaponId, x, y, dir = 1, angle = 0, recoil
       ctx.fillStyle = "#0f172a";
       ctx.fillRect(2, 0, 3, 8);
       ctx.fillRect(-4, 0, 4, 5);
+      break;
+    case "ametralladora":
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(-8, -6, 14, 9);
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillRect(6, -5, 18, 2.5);
+      ctx.fillRect(6, -2, 18, 2.5);
+      ctx.fillRect(6, 1, 18, 2);
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(-2, 3, 7, 5);
       break;
     case "francotirador":
       ctx.fillStyle = "#0f172a";
@@ -253,6 +424,20 @@ export function drawWeaponSprite(ctx, weaponId, x, y, dir = 1, angle = 0, recoil
       ctx.fillStyle = "#facc15";
       ctx.fillRect(0, -7, 4, 2);
       break;
+    case "tejo":
+      ctx.fillStyle = "#eab308";
+      ctx.beginPath();
+      ctx.ellipse(2, -1, 6, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ef4444";
+      ctx.fillRect(0, -2, 4, 2);
+      break;
+    case "mina":
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(-6, -2, 12, 4);
+      ctx.fillStyle = "#ef4444";
+      ctx.fillRect(-2, -4, 4, 2);
+      break;
     case "lanzallamas":
       ctx.fillStyle = "#dc2626";
       ctx.fillRect(-6, -5, 14, 7);
@@ -269,6 +454,15 @@ export function drawWeaponSprite(ctx, weaponId, x, y, dir = 1, angle = 0, recoil
       ctx.fillStyle = "#f472b6";
       ctx.fillRect(0, -3, 6, 2);
       break;
+    case "taser":
+      ctx.fillStyle = "#0891b2";
+      ctx.fillRect(-3, -5, 13, 5);
+      ctx.fillStyle = "#fde047";
+      ctx.fillRect(10, -5, 4, 2);
+      ctx.fillRect(10, -2, 4, 2);
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(-3, 0, 5, 5);
+      break;
     case "machete":
       ctx.fillStyle = "#78350f";
       ctx.fillRect(-5, -2, 6, 4);
@@ -280,6 +474,12 @@ export function drawWeaponSprite(ctx, weaponId, x, y, dir = 1, angle = 0, recoil
       ctx.lineTo(1, 1);
       ctx.closePath();
       ctx.fill();
+      break;
+    case "chancla":
+      ctx.fillStyle = "#e11d48";
+      ctx.fillRect(-5, -3, 14, 5);
+      ctx.fillStyle = "#fda4af";
+      ctx.fillRect(1, -6, 6, 3);
       break;
     case "volador":
       ctx.fillStyle = "#991b1b";
