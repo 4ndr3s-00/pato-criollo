@@ -502,6 +502,8 @@
         2: "#38bdf8",
         3: "#f59e0b",
         4: "#f472b6",
+        5: "#a78bfa",
+        6: "#fb7185",
       };
 
       const WS_URL = (location.protocol === "https:" ? "wss://" : "ws://") + location.host;
@@ -518,6 +520,7 @@
       const slotSwitchBtn = document.getElementById("slot-switch");
 
       let mySlot = 1;
+      let maxSlots = 6;
       let occupiedSlots = [1];
       let roomFull = false;
       let ws = null;
@@ -539,8 +542,8 @@
       function setStatus() {
         if (roomFull) {
           overlaySpin.style.display = "none";
-          overlayTitle.textContent = "Sala llena (4/4)";
-          overlayDesc.textContent = "Ya hay 4 celulares conectados a esta partida.";
+          overlayTitle.textContent = "Sala llena (" + maxSlots + "/" + maxSlots + ")";
+          overlayDesc.textContent = "Ya hay " + maxSlots + " celulares conectados a esta partida.";
           overlay.classList.remove("hidden");
           return;
         }
@@ -605,6 +608,9 @@
             pcPresent = msg.count > 0;
             setStatus();
           } else if (msg.t === "slot") {
+            if (Number.isInteger(Number(msg.maxSlots)) && Number(msg.maxSlots) > 0) {
+              maxSlots = Number(msg.maxSlots);
+            }
             occupiedSlots = Array.isArray(msg.occupiedSlots) ? msg.occupiedSlots : [msg.slot];
             applySlotVisuals(msg.slot);
           } else if (msg.t === "pad_meta" && msg.slot === mySlot) {
@@ -620,6 +626,9 @@
               connText.style.color = msg.alive === false ? "#f43f5e" : "#34d399";
             }
           } else if (msg.t === "full") {
+            if (Number.isInteger(Number(msg.maxSlots)) && Number(msg.maxSlots) > 0) {
+              maxSlots = Number(msg.maxSlots);
+            }
             roomFull = true;
             setStatus();
           }
@@ -647,8 +656,8 @@
       }
 
       slotSwitchBtn.addEventListener("click", () => {
-        for (let offset = 1; offset <= 4; offset++) {
-          const candidate = ((mySlot - 1 + offset) % 4) + 1;
+        for (let offset = 1; offset <= maxSlots; offset++) {
+          const candidate = ((mySlot - 1 + offset) % maxSlots) + 1;
           if (!occupiedSlots.includes(candidate)) {
             sendJson({ t: "switch_slot", slot: candidate });
             break;

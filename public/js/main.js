@@ -33,16 +33,32 @@ let selectedMapId = "plaza_chimba";
 let manualMapSelection = false;
 let paused = false;
 
-// Estado de los 4 slots (minimo 2 activos para pelear, maximo 4)
+const MAX_SLOTS = 6;
+
+// Estado de los 6 slots (minimo 2 activos para pelear, maximo 6)
 const slots = [
   { slotIndex: 1, mode: "human", charIdx: 11, ready: true, phoneConnected: false }, // Andres
   { slotIndex: 2, mode: "human", charIdx: 8, ready: true, phoneConnected: false },  // Dilan
   { slotIndex: 3, mode: "empty", charIdx: 9, ready: false, phoneConnected: false }, // Esteban
   { slotIndex: 4, mode: "empty", charIdx: 10, ready: false, phoneConnected: false },// Daniel
+  { slotIndex: 5, mode: "empty", charIdx: 0, ready: false, phoneConnected: false }, // Diomedes
+  { slotIndex: 6, mode: "empty", charIdx: 1, ready: false, phoneConnected: false }, // Betty
 ];
 
-let matchWins = { 1: 0, 2: 0, 3: 0, 4: 0 };
-let matchStats = { 1: { kos: 0, shots: 0, gritos: 0, thrownHits: 0 }, 2: { kos: 0, shots: 0, gritos: 0, thrownHits: 0 }, 3: { kos: 0, shots: 0, gritos: 0, thrownHits: 0 }, 4: { kos: 0, shots: 0, gritos: 0, thrownHits: 0 } };
+function createInitialWins() {
+  const wins = {};
+  for (const s of slots) wins[s.slotIndex] = 0;
+  return wins;
+}
+
+function createEmptyStats() {
+  const stats = {};
+  for (const s of slots) stats[s.slotIndex] = { kos: 0, shots: 0, gritos: 0, thrownHits: 0 };
+  return stats;
+}
+
+let matchWins = createInitialWins();
+let matchStats = createEmptyStats();
 let roundState = null;
 let cameraState = null;
 let botBrains = new Map();
@@ -86,7 +102,7 @@ function getActiveSlots() {
 
 function updateLobbyValidation() {
   const active = getActiveSlots();
-  const valid = active.length >= 2 && active.length <= 4;
+  const valid = active.length >= 2 && active.length <= MAX_SLOTS;
   launchBtn.disabled = !valid;
   lobbyValidationEl.textContent = valid
     ? `${active.length} jugadores listos`
@@ -133,7 +149,7 @@ function renderLobby() {
       </div>
       <div class="char-stage">
         <button type="button" class="char-arrow prev" aria-label="Personaje anterior">&lt;</button>
-        <canvas class="char-preview" width="96" height="84" data-slot="${s.slotIndex}"></canvas>
+        <canvas class="char-preview" width="96" height="74" data-slot="${s.slotIndex}"></canvas>
         <button type="button" class="char-arrow next" aria-label="Siguiente personaje">&gt;</button>
       </div>
       <div class="char-info">
@@ -216,7 +232,7 @@ function syncRemoteMetadata() {
   window.PatoRemote.syncSlots(payload);
 }
 
-// Conexiones con el puente remote.js (celulares 1..4)
+// Conexiones con el puente remote.js (celulares 1..6)
 if (window.PatoRemote) {
   window.PatoRemote.setHandlers({
     onButton(slot, btnName, isDown) {
@@ -237,7 +253,7 @@ if (window.PatoRemote) {
       for (const s of slots) {
         const connected = connectedSlots.includes(s.slotIndex);
         s.phoneConnected = connected;
-        if (connected && s.mode === "empty") {
+        if (connected && s.mode !== "human") {
           s.mode = "human";
           s.ready = true;
         }
@@ -304,13 +320,8 @@ inputManager.onMenuAction((slot, action) => {
 function startMatch() {
   const active = getActiveSlots();
   if (active.length < 2) return;
-  matchWins = { 1: 0, 2: 0, 3: 0, 4: 0 };
-  matchStats = {
-    1: { kos: 0, shots: 0, gritos: 0, thrownHits: 0 },
-    2: { kos: 0, shots: 0, gritos: 0, thrownHits: 0 },
-    3: { kos: 0, shots: 0, gritos: 0, thrownHits: 0 },
-    4: { kos: 0, shots: 0, gritos: 0, thrownHits: 0 },
-  };
+  matchWins = createInitialWins();
+  matchStats = createEmptyStats();
   paused = false;
   pauseModal.classList.add("hidden");
   showScreen("arena");

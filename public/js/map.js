@@ -1,6 +1,6 @@
 // Mapas de combate:
 // 1. "PLAZA CHIMBA" (960x540): mapa clasico compacto ideal para duelos de 2 jugadores (3 plataformas).
-// 2. "TERRAZA MEDALLO" (1280x720): mapa grande para 3-4 jugadores con 6 plataformas atravesables hacia abajo, cobertura y armaduras.
+// 2. "TERRAZA MEDALLO" (1280x720): mapa grande para 3-6 jugadores con 6 plataformas atravesables hacia abajo, cobertura y armaduras.
 
 export const ARENA_WIDTH = 960;
 export const ARENA_HEIGHT = 540;
@@ -9,7 +9,7 @@ export const MAPS = {
   plaza_chimba: {
     id: "plaza_chimba",
     name: "PLAZA CHIMBA",
-    subtitle: "Clasico (2P) · 3 Plataformas · Armadura Central",
+    subtitle: "Clasico (2-6P) · 3 Plataformas · Armadura Central",
     width: 960,
     height: 540,
     floorY: 492,
@@ -31,14 +31,18 @@ export const MAPS = {
     spawns: [
       { x: 112, y: 492, dir: 1 },
       { x: 848, y: 492, dir: -1 },
-      { x: 196, y: 376, dir: 1 },
-      { x: 764, y: 376, dir: -1 },
+      { x: 150, y: 376, dir: 1 },
+      { x: 810, y: 376, dir: -1 },
+      { x: 372, y: 266, dir: 1 },
+      { x: 588, y: 266, dir: -1 },
     ],
     weaponSpawners: [
       { x: 415, y: 266, intervalTicks: 340 },
       { x: 545, y: 266, intervalTicks: 340 },
       { x: 256, y: 376, intervalTicks: 400 },
       { x: 704, y: 376, intervalTicks: 400 },
+      { x: 278, y: 492, intervalTicks: 420 },
+      { x: 682, y: 492, intervalTicks: 420 },
     ],
     armorSpawners: [
       { x: 480, y: 432, intervalTicks: 720 },
@@ -52,7 +56,7 @@ export const MAPS = {
   terraza_medallo: {
     id: "terraza_medallo",
     name: "TERRAZA MEDALLO",
-    subtitle: "Grande (3-4P) · 6 Plataformas multinivel · 2 Armaduras",
+    subtitle: "Grande (3-6P) · 6 Plataformas multinivel · 2 Armaduras",
     width: 1280,
     height: 720,
     floorY: 672,
@@ -82,6 +86,8 @@ export const MAPS = {
       { x: 1160, y: 672, dir: -1 },
       { x: 350, y: 452, dir: 1 },
       { x: 930, y: 452, dir: -1 },
+      { x: 255, y: 562, dir: 1 },
+      { x: 1025, y: 562, dir: -1 },
     ],
     weaponSpawners: [
       { x: 180, y: 562, intervalTicks: 340 },

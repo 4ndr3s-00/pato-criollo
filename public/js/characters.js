@@ -1,7 +1,7 @@
 // Personajes miticos/memes colombianos + crew personalizado (Dilan, Esteban, Daniel, Andres).
 // Dibujo procedural multi-parte con soporte para proporciones personalizadas, animaciones fluidas y accesorios desmontables.
 
-export const PLAYER_SLOT_COLORS = ["#34d399", "#38bdf8", "#f59e0b", "#f472b6"];
+export const PLAYER_SLOT_COLORS = ["#34d399", "#38bdf8", "#f59e0b", "#f472b6", "#a78bfa", "#fb7185"];
 
 export const CHARACTERS = [
   {

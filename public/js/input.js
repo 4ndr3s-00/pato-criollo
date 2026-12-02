@@ -1,5 +1,7 @@
-// Gestor unificado de entradas: Teclado (J1 y J2) + Celulares (Slots 1-4 via WebSocket) + Gamepads USB/BT.
+// Gestor unificado de entradas: Teclado (J1 y J2) + Celulares (Slots 1-6 via WebSocket) + Gamepads USB/BT.
 // Usa latch de pulsaciones rapidas y snapshots a 60 Hz para cero teclas perdidas o pegadas.
+
+const SLOT_IDS = [1, 2, 3, 4, 5, 6];
 
 const ACTIONS = [
   "left",
@@ -76,12 +78,10 @@ function createSlotBuffer() {
 
 export class InputManager {
   constructor() {
-    this.slots = {
-      1: createSlotBuffer(),
-      2: createSlotBuffer(),
-      3: createSlotBuffer(),
-      4: createSlotBuffer(),
-    };
+    this.slots = {};
+    for (const s of SLOT_IDS) {
+      this.slots[s] = createSlotBuffer();
+    }
     this.menuListeners = [];
     this.anyKeyListeners = [];
   }
@@ -144,7 +144,7 @@ export class InputManager {
   }
 
   clearAllKeyboard() {
-    for (const s of [1, 2, 3, 4]) {
+    for (const s of SLOT_IDS) {
       for (const a of ACTIONS) {
         this.slots[s].heldKb[a] = false;
       }
@@ -192,13 +192,14 @@ export class InputManager {
   _pollGamepads() {
     if (typeof navigator === "undefined" || !navigator.getGamepads) return;
     const pads = navigator.getGamepads();
-    for (const s of [1, 2, 3, 4]) {
+    for (const s of SLOT_IDS) {
       for (const a of ACTIONS) this.slots[s].heldPad[a] = false;
     }
     let idx = 0;
     for (const gp of pads) {
       if (!gp || !gp.connected) continue;
-      const slot = Math.min(4, idx + 1);
+      const slot = idx + 1;
+      if (slot > SLOT_IDS.length) break;
       idx += 1;
       const buf = this.slots[slot];
       const axX = gp.axes[0] || 0;
@@ -222,7 +223,7 @@ export class InputManager {
     this._pollGamepads();
     const result = {};
 
-    for (const slot of [1, 2, 3, 4]) {
+    for (const slot of SLOT_IDS) {
       const buf = this.slots[slot];
       const held = {};
       const just = {};

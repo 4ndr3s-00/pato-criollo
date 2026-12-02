@@ -176,6 +176,8 @@
           <span class="rp-slot" data-slot="2">J2</span>
           <span class="rp-slot" data-slot="3">J3</span>
           <span class="rp-slot" data-slot="4">J4</span>
+          <span class="rp-slot" data-slot="5">J5</span>
+          <span class="rp-slot" data-slot="6">J6</span>
         </div>
         <div class="rp-status">
           <span id="remote-led"></span>

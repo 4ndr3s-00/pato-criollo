@@ -4,7 +4,7 @@ import test from "node:test";
 import { WebSocket } from "ws";
 
 import { createAppServer, normalizeRoomCode } from "../server.js";
-import { CHARACTERS, getCharacterById } from "../public/js/characters.js";
+import { CHARACTERS, PLAYER_SLOT_COLORS, getCharacterById } from "../public/js/characters.js";
 import { MAP_DATA, MAPS } from "../public/js/map.js";
 import { WEAPONS, createWeaponEntity } from "../public/js/weapons.js";
 import { PHYS, createRoundState, segmentIntersectsRect, stepRound } from "../public/js/physics.js";
@@ -100,7 +100,7 @@ test("HTTP endpoints serve game, controller, whoami LAN info, public tunnel fall
   }
 });
 
-test("WebSocket relay supports 4 phone slots, room isolation, slot switching, sync, and disconnect safety", async () => {
+test("WebSocket relay supports 6 phone slots, room isolation, slot switching, sync, and disconnect safety", async () => {
   const { server } = createAppServer();
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -123,24 +123,25 @@ test("WebSocket relay supports 4 phone slots, room isolation, slot switching, sy
     assert.equal((await serverInfoP).tunnelStatus, "disabled");
     assert.equal((await gameAPresence0).count, 0);
 
-    // Conectar 4 celulares en ROOMA
+    // Conectar 6 celulares en ROOMA
     const pads = [];
-    for (let expectedSlot = 1; expectedSlot <= 4; expectedSlot++) {
+    for (let expectedSlot = 1; expectedSlot <= 6; expectedSlot++) {
       const pad = await connectWs("ROOMA");
       const slotMsgP = waitForMessage(pad, (m) => m.t === "slot" && m.slot === expectedSlot);
       const presenceP = waitForMessage(pad, (m) => m.t === "presence" && m.role === "game");
       pad.send(JSON.stringify({ t: "hello", role: "pad", room: "ROOMA" }));
       const slotMsg = await slotMsgP;
       assert.equal(slotMsg.slot, expectedSlot);
+      assert.equal(slotMsg.maxSlots, 6);
       assert.equal((await presenceP).count, 1);
       pads.push(pad);
     }
 
-    // 5to celular debe ser rechazado con { t: "full" }
-    const pad5 = await connectWs("ROOMA");
-    const fullP = waitForMessage(pad5, (m) => m.t === "full");
-    pad5.send(JSON.stringify({ t: "hello", role: "pad", room: "ROOMA" }));
-    assert.equal((await fullP).maxSlots, 4);
+    // 7mo celular debe ser rechazado con { t: "full", maxSlots: 6 }
+    const pad7 = await connectWs("ROOMA");
+    const fullP = waitForMessage(pad7, (m) => m.t === "full");
+    pad7.send(JSON.stringify({ t: "hello", role: "pad", room: "ROOMA" }));
+    assert.equal((await fullP).maxSlots, 6);
 
     // Otro juego en ROOMB no ve inputs de ROOMA
     const gameB = await connectWs("ROOMB");
@@ -154,9 +155,9 @@ test("WebSocket relay supports 4 phone slots, room isolation, slot switching, sy
       if (msg.t === "btn") roomBReceivedBtn = true;
     });
 
-    // Pad 2 envia boton A -> gameA recibe slot: 2
-    const btnP = waitForMessage(gameA, (m) => m.t === "btn" && m.b === "A" && m.slot === 2);
-    pads[1].send(JSON.stringify({ t: "btn", b: "A", p: true }));
+    // Pad 6 envia boton A -> gameA recibe slot: 6
+    const btnP = waitForMessage(gameA, (m) => m.t === "btn" && m.b === "A" && m.slot === 6);
+    pads[5].send(JSON.stringify({ t: "btn", b: "A", p: true }));
     assert.equal((await btnP).p, true);
 
     // Pad 1 envia eje analogico del joystick -> gameA recibe axis acotado [-1, 1]
@@ -166,28 +167,28 @@ test("WebSocket relay supports 4 phone slots, room isolation, slot switching, sy
     assert.equal(axisMsg.x, 1);
     assert.equal(axisMsg.y, -0.45);
 
-    // Game envia sync -> Pad 1 recibe pad_meta
-    const metaP = waitForMessage(pads[0], (m) => m.t === "pad_meta" && m.charName === "DIOMEDES");
+    // Game envia sync -> Pad 6 recibe pad_meta
+    const metaP = waitForMessage(pads[5], (m) => m.t === "pad_meta" && m.charName === "BETTY");
     gameA.send(
       JSON.stringify({
         t: "sync",
-        slots: [{ slot: 1, charName: "DIOMEDES", charColor: "#f59e0b", alive: true, weaponName: "ESCOPETA" }],
+        slots: [{ slot: 6, charName: "BETTY", charColor: "#ec4899", alive: true, weaponName: "ESCOPETA" }],
       })
     );
     const meta = await metaP;
     assert.equal(meta.weaponName, "ESCOPETA");
 
-    // Desconectar Pad 3 -> gameA recibe pad_disconnected slot 3
-    const discP = waitForMessage(gameA, (m) => m.t === "pad_disconnected" && m.slot === 3);
-    pads[2].close();
-    assert.equal((await discP).slot, 3);
+    // Desconectar Pad 5 -> gameA recibe pad_disconnected slot 5
+    const discP = waitForMessage(gameA, (m) => m.t === "pad_disconnected" && m.slot === 5);
+    pads[4].close();
+    assert.equal((await discP).slot, 5);
 
-    // Pad 2 cambia al slot libre 3
+    // Pad 2 cambia al slot libre 5
     const oldDiscP = waitForMessage(gameA, (m) => m.t === "pad_disconnected" && m.slot === 2);
-    const newSlotP = waitForMessage(pads[1], (m) => m.t === "slot" && m.slot === 3);
-    pads[1].send(JSON.stringify({ t: "switch_slot", slot: 3 }));
+    const newSlotP = waitForMessage(pads[1], (m) => m.t === "slot" && m.slot === 5);
+    pads[1].send(JSON.stringify({ t: "switch_slot", slot: 5 }));
     assert.equal((await oldDiscP).slot, 2);
-    assert.equal((await newSlotP).slot, 3);
+    assert.equal((await newSlotP).slot, 5);
 
     assert.equal(roomBReceivedBtn, false);
   } finally {
@@ -204,6 +205,7 @@ test("WebSocket relay supports 4 phone slots, room isolation, slot switching, sy
 
 test("Maps, Characters (including friends), and Weapons match requirements", () => {
   assert.equal(CHARACTERS.length, 12);
+  assert.equal(PLAYER_SLOT_COLORS.length, 6);
   assert.equal(getCharacterById("dilan").grito, "WHAT DO YOU GET THAT?");
   assert.equal(getCharacterById("esteban").grito, "BETANO MI CASITA");
   assert.equal(getCharacterById("daniel").grito, "MILEROTICOS");
@@ -213,13 +215,32 @@ test("Maps, Characters (including friends), and Weapons match requirements", () 
   assert.ok(getCharacterById("esteban").bodyScaleX > 1.2);
 
   assert.equal(MAP_DATA.platforms.length, 3);
+  assert.equal(MAP_DATA.spawns.length, 6);
   assert.equal(MAPS.terraza_medallo.width, 1280);
   assert.equal(MAPS.terraza_medallo.height, 720);
   assert.equal(MAPS.terraza_medallo.platforms.length, 6);
+  assert.equal(MAPS.terraza_medallo.spawns.length, 6);
   assert.equal(MAPS.terraza_medallo.armorSpawners.length, 2);
   assert.ok(MAP_DATA.solids.some((s) => s.kind === "obstacle_brick"));
   assert.ok(MAP_DATA.solids.some((s) => s.kind === "obstacle_crate"));
   assert.equal(Object.keys(WEAPONS).length, 17);
+
+  // Ronda con 6 jugadores simultaneos tiene 6 posiciones distintas sin superponerse
+  const sixState = createRoundState(
+    [
+      { slotIndex: 1, charId: "andres" },
+      { slotIndex: 2, charId: "dilan" },
+      { slotIndex: 3, charId: "esteban" },
+      { slotIndex: 4, charId: "daniel" },
+      { slotIndex: 5, charId: "diomedes" },
+      { slotIndex: 6, charId: "betty" },
+    ],
+    MAPS.terraza_medallo,
+    () => 0.5
+  );
+  assert.equal(sixState.players.length, 6);
+  const coordKeys = new Set(sixState.players.map((p) => `${p.x},${p.y}`));
+  assert.equal(coordKeys.size, 6, "Los 6 jugadores deben aparecer en 6 posiciones distintas");
 });
 
 test("Physics: platform jump reachability, one-way drop-through, swept sniper KO, hat pop, and tie grace", () => {

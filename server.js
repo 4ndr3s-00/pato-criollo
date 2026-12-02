@@ -12,7 +12,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PUBLIC_DIR = path.join(__dirname, "public");
 
-const MAX_SLOTS = 4;
+const MAX_SLOTS = 6;
 const VALID_BUTTONS = new Set([
   "UP",
   "DOWN",

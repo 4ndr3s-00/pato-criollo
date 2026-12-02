@@ -259,25 +259,25 @@ html, body {
 .lobby-grid {
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(4, minmax(175px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(3, minmax(185px, 1fr));
+  gap: 10px;
 }
 
-@media (max-width: 1120px) {
+@media (max-width: 960px) {
   .lobby-grid {
-    grid-template-columns: repeat(2, minmax(200px, 1fr));
+    grid-template-columns: repeat(2, minmax(175px, 1fr));
   }
 }
 
 .slot-card {
   background: var(--surface);
   border: 2px solid var(--border);
-  border-radius: 18px;
-  padding: 14px;
+  border-radius: 16px;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 7px;
   transition: border-color 0.15s ease, opacity 0.15s ease;
 }
 
@@ -514,15 +514,17 @@ html, body {
 
 /* CAMPEON */
 #champion-preview {
-  margin: 14px auto;
+  margin: 10px auto;
   display: block;
 }
 
 .standings-table {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin: 16px 0 22px;
+  gap: 6px;
+  margin: 12px 0 18px;
+  max-height: 290px;
+  overflow-y: auto;
 }
 
 .standing-row {
@@ -532,7 +534,7 @@ html, body {
   background: #0c0c10;
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 10px 14px;
+  padding: 8px 14px;
   font-size: 13px;
 }
 
@@ -670,13 +672,13 @@ html, body {
 #remote-panel .rp-slots {
   margin-top: 8px;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 5px;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 3px;
 }
 
 #remote-panel .rp-slot {
   text-align: center;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 800;
   padding: 3px 0;
   border-radius: 6px;
@@ -689,6 +691,8 @@ html, body {
 #remote-panel .rp-slot[data-slot="2"].active { color: #38bdf8; border-color: #38bdf8; background: rgba(56, 189, 248, 0.14); }
 #remote-panel .rp-slot[data-slot="3"].active { color: #f59e0b; border-color: #f59e0b; background: rgba(245, 158, 11, 0.14); }
 #remote-panel .rp-slot[data-slot="4"].active { color: #f472b6; border-color: #f472b6; background: rgba(244, 114, 182, 0.14); }
+#remote-panel .rp-slot[data-slot="5"].active { color: #a78bfa; border-color: #a78bfa; background: rgba(167, 139, 250, 0.14); }
+#remote-panel .rp-slot[data-slot="6"].active { color: #fb7185; border-color: #fb7185; background: rgba(251, 113, 133, 0.14); }
 
 #remote-panel .rp-status {
   margin-top: 8px;

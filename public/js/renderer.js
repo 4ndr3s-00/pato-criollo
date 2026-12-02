@@ -362,9 +362,11 @@ function drawProjectiles(ctx, state) {
 
 function drawHud(ctx, state, matchWins, targetWins) {
   const viewW = VIEW_WIDTH;
-  const count = state.players.length;
-  const cardW = 208;
-  const gap = 12;
+  const count = Math.max(1, state.players.length);
+  const gap = count > 4 ? 7 : 12;
+  const maxTotalW = viewW - 24;
+  const cardW = count <= 4 ? 208 : Math.floor((maxTotalW - (count - 1) * gap) / count);
+  const compact = cardW < 180;
   const totalW = count * cardW + (count - 1) * gap;
   const startX = (viewW - totalW) / 2;
 
@@ -384,23 +386,49 @@ function drawHud(ctx, state, matchWins, targetWins) {
     ctx.fillStyle = slotColor;
     ctx.fillRect(cx, cy, 5, 40);
 
-    ctx.fillStyle = p.dead ? "#71717a" : "#f4f4f5";
-    ctx.font = "800 11px system-ui, sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText(`J${p.slotIndex} · ${p.char.name}`, cx + 11, cy + 14);
-
     // Indicador de armadura en HUD
-    if (!p.dead && p.hasArmor) {
+    const hasArmorIcon = !p.dead && p.hasArmor;
+    if (hasArmorIcon) {
       ctx.fillStyle = "#38bdf8";
-      ctx.fillRect(cx + cardW - 22, cy + 6, 12, 10);
+      ctx.fillRect(cx + cardW - 18, cy + 6, 11, 9);
       ctx.fillStyle = "#09090b";
-      ctx.fillRect(cx + cardW - 19, cy + 8, 6, 5);
+      ctx.fillRect(cx + cardW - 15, cy + 8, 5, 4);
     }
 
-    ctx.font = "700 10px ui-monospace, monospace";
+    const padLeft = compact ? 9 : 11;
+    const nameMaxW = Math.max(40, cardW - padLeft - (hasArmorIcon ? 22 : 8));
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(cx + padLeft, cy + 2, nameMaxW, 18);
+    ctx.clip();
+    ctx.fillStyle = p.dead ? "#71717a" : "#f4f4f5";
+    ctx.font = compact ? "800 10px system-ui, sans-serif" : "800 11px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`J${p.slotIndex} · ${p.char.name}`, cx + padLeft, cy + 14);
+    ctx.restore();
+
+    const pipStep = compact ? (targetWins > 5 ? 7 : 8) : 10;
+    const pipW = compact ? (targetWins > 5 ? 5 : 6) : 7;
+    const pipH = compact ? 9 : 10;
+    const firstPipX = cx + cardW - 6 - Math.max(0, targetWins - 1) * pipStep - pipW;
+
+    for (let w = 0; w < targetWins; w++) {
+      const px = firstPipX + w * pipStep;
+      const py = cy + 21;
+      ctx.fillStyle = w < wins ? "#facc15" : "#27272a";
+      ctx.fillRect(px, py, pipW, pipH);
+    }
+
+    const statusMaxW = Math.max(36, firstPipX - (cx + padLeft) - 4);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(cx + padLeft, cy + 19, statusMaxW, 18);
+    ctx.clip();
+    ctx.font = compact ? "700 9px ui-monospace, monospace" : "700 10px ui-monospace, monospace";
+    ctx.textAlign = "left";
     if (p.dead) {
       ctx.fillStyle = "#f43f5e";
-      ctx.fillText("ELIMINADO", cx + 11, cy + 31);
+      ctx.fillText("ELIMINADO", cx + padLeft, cy + 31);
     } else if (p.weapon) {
       const def = WEAPONS[p.weapon.weaponId];
       ctx.fillStyle = "#fbbf24";
@@ -408,18 +436,12 @@ function drawHud(ctx, state, matchWins, targetWins) {
         p.weapon.weaponId === "machete" || p.weapon.weaponId === "chancla"
           ? "INF"
           : String(p.weapon.ammo);
-      ctx.fillText(`${def ? def.shortName : ""} [${ammoStr}]`, cx + 11, cy + 31);
+      ctx.fillText(`${def ? def.shortName : ""} [${ammoStr}]`, cx + padLeft, cy + 31);
     } else {
       ctx.fillStyle = "#71717a";
-      ctx.fillText(p.hasArmor ? "CON ARMADURA" : "SIN ARMA", cx + 11, cy + 31);
+      ctx.fillText(p.hasArmor ? (compact ? "ARMADURA" : "CON ARMADURA") : "SIN ARMA", cx + padLeft, cy + 31);
     }
-
-    for (let w = 0; w < targetWins; w++) {
-      const px = cx + cardW - 12 - (targetWins - 1 - w) * 10;
-      const py = cy + 20;
-      ctx.fillStyle = w < wins ? "#facc15" : "#27272a";
-      ctx.fillRect(px, py, 7, 10);
-    }
+    ctx.restore();
   }
 
   // Feed de combate (esquina derecha debajo del HUD)
@@ -627,7 +649,7 @@ export function renderArena(ctx, state, matchWins, targetWins, bannerText, camer
     ctx.fillStyle = "#fde047";
     ctx.font = "900 32px system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(bannerText, VIEW_WIDTH / 2, VIEW_HEIGHT / 2 + 10);
+    ctx.fillText(bannerText, VIEW_WIDTH / 2, VIEW_HEIGHT / 2 + 10, VIEW_WIDTH - 48);
     ctx.restore();
   }
 
