@@ -50,8 +50,8 @@ test("normalizeRoomCode sanitizes and uppercases codes", () => {
   assert.equal(normalizeRoomCode(""), "DEFAULT");
 });
 
-test("HTTP endpoints serve game, controller, whoami LAN info, and local QR SVG", async () => {
-  const { server } = createAppServer();
+test("HTTP endpoints serve game, controller, whoami LAN info, public tunnel fallback, and local QR SVG", async () => {
+  const { server, setPublicTunnel } = createAppServer();
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const { port } = server.address();
@@ -77,6 +77,14 @@ test("HTTP endpoints serve game, controller, whoami LAN info, and local QR SVG",
     assert.match(who.ip, /^\d+\.\d+\.\d+\.\d+$/);
     assert.equal(who.port, port);
     assert.ok(who.control.endsWith("/control"));
+    assert.ok(who.lanControl.endsWith("/control"));
+    assert.equal(who.publicControl, null);
+
+    setPublicTunnel("https://demo-pato.trycloudflare.com", "ready");
+    const whoPub = await (await fetch(`${base}/whoami`)).json();
+    assert.equal(whoPub.publicControl, "https://demo-pato.trycloudflare.com/control");
+    assert.equal(whoPub.control, "https://demo-pato.trycloudflare.com/control");
+    assert.equal(whoPub.tunnelStatus, "ready");
 
     const qrRes = await fetch(`${base}/api/qr?text=${encodeURIComponent(who.control + "?room=TEST1")}`);
     assert.equal(qrRes.status, 200);
@@ -108,8 +116,10 @@ test("WebSocket relay supports 4 phone slots, room isolation, slot switching, sy
 
   try {
     const gameA = await connectWs("ROOMA");
+    const serverInfoP = waitForMessage(gameA, (m) => m.t === "server_info");
     const gameAPresence0 = waitForMessage(gameA, (m) => m.t === "presence");
     gameA.send(JSON.stringify({ t: "hello", role: "game", room: "ROOMA" }));
+    assert.equal((await serverInfoP).tunnelStatus, "disabled");
     assert.equal((await gameAPresence0).count, 0);
 
     // Conectar 4 celulares en ROOMA
@@ -196,6 +206,7 @@ test("Maps, Characters (including friends), and Weapons match requirements", () 
   assert.equal(getCharacterById("dilan").grito, "WHAT DO YOU GET THAT?");
   assert.equal(getCharacterById("esteban").grito, "BETANO MI CASITA");
   assert.equal(getCharacterById("daniel").grito, "MILEROTICOS");
+  assert.equal(getCharacterById("andres").grito, "MANO NO SE META CON FEAS");
   assert.equal(getCharacterById("andres").baggyPants, true);
   assert.ok(getCharacterById("dilan").bodyScaleY > 1.1);
   assert.ok(getCharacterById("esteban").bodyScaleX > 1.2);

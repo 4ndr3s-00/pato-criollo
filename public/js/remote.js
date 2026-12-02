@@ -1,5 +1,5 @@
 // Puente de control remoto por celular (lado del juego en PC).
-// Basado en arquitectura de relay por sala (/ws?room=XXXX + /whoami + /api/qr local).
+// Soporta automaticamente tunel HTTPS publico (cualquier red/datos moviles) y red WiFi local.
 (function () {
   "use strict";
 
@@ -45,6 +45,8 @@
   }
 
   const ROOM = getOrCreateRoomCode();
+  const ROOM_QUERY = "?room=" + encodeURIComponent(ROOM);
+
   let ws = null;
   let connectedPads = [];
   let onButtonCb = null;
@@ -52,14 +54,80 @@
   let onDisconnectSlotCb = null;
   let onPresenceCb = null;
 
+  const netState = {
+    mode: "auto", // "auto" | "public" | "lan"
+    lanControl: null,
+    publicControl: null,
+    tunnelStatus: "disabled",
+  };
+
   const badge = {
     panel: null,
+    qrImg: null,
+    urlEl: null,
+    modeSwitch: null,
+    btnPublic: null,
+    btnLan: null,
+    netNote: null,
     led: null,
     text: null,
     slots: [],
     soundBtn: null,
     collapseBtn: null,
   };
+
+  function getActiveControlUrl() {
+    const fallback = location.origin.replace(/\/$/, "") + "/control" + ROOM_QUERY;
+    if (!isLocalHost()) return fallback;
+
+    const lan = netState.lanControl ? netState.lanControl + ROOM_QUERY : fallback;
+    const pub = netState.publicControl ? netState.publicControl + ROOM_QUERY : null;
+
+    if (netState.mode === "lan") return lan;
+    if (pub) return pub;
+    return lan;
+  }
+
+  function refreshQrDisplay() {
+    if (!badge.panel) return;
+    const url = getActiveControlUrl();
+    const expectedQr = "/api/qr?text=" + encodeURIComponent(url);
+    if (badge.qrImg && badge.qrImg.getAttribute("src") !== expectedQr) {
+      badge.qrImg.setAttribute("src", expectedQr);
+    }
+    if (badge.urlEl) {
+      badge.urlEl.textContent = url;
+    }
+
+    if (badge.modeSwitch) {
+      const showSwitch = isLocalHost() && (netState.publicControl || netState.tunnelStatus === "starting");
+      badge.modeSwitch.style.display = showSwitch ? "grid" : "none";
+      const usingPublic = Boolean(netState.publicControl) && netState.mode !== "lan";
+      badge.btnPublic.classList.toggle("active", usingPublic);
+      badge.btnPublic.disabled = !netState.publicControl;
+      badge.btnLan.classList.toggle("active", !usingPublic);
+    }
+
+    if (badge.netNote) {
+      if (!isLocalHost()) {
+        badge.netNote.textContent = "Enlace publico activo";
+      } else if (netState.publicControl && netState.mode !== "lan") {
+        badge.netNote.textContent = "Cualquier red / datos moviles";
+      } else if (netState.tunnelStatus === "starting") {
+        badge.netNote.textContent = "Abriendo enlace internet...";
+      } else {
+        badge.netNote.textContent = "Solo misma red WiFi local";
+      }
+    }
+  }
+
+  function applyServerInfo(info) {
+    if (!info) return;
+    if (info.lanControl) netState.lanControl = info.lanControl;
+    if (info.publicControl !== undefined) netState.publicControl = info.publicControl;
+    if (info.tunnelStatus) netState.tunnelStatus = info.tunnelStatus;
+    refreshQrDisplay();
+  }
 
   function updatePanelStatus() {
     if (!badge.panel) return;
@@ -78,11 +146,9 @@
     });
   }
 
-  function buildPanel(controlUrl) {
+  function buildPanel() {
     const panel = document.createElement("aside");
     panel.id = "remote-panel";
-
-    const qrSrc = "/api/qr?text=" + encodeURIComponent(controlUrl);
 
     panel.innerHTML = `
       <div class="rp-header">
@@ -96,10 +162,15 @@
         <button type="button" id="remote-collapse" aria-label="Plegar panel QR">-</button>
       </div>
       <div class="rp-body">
-        <div class="rp-qr">
-          <img alt="Codigo QR para conectar celular" src="${qrSrc}" />
+        <div class="rp-mode-switch" id="rp-mode-switch" style="display:none">
+          <button type="button" class="rp-mode-btn" id="rp-mode-public">INTERNET</button>
+          <button type="button" class="rp-mode-btn" id="rp-mode-lan">WIFI LOCAL</button>
         </div>
-        <div class="rp-url">${controlUrl}</div>
+        <div class="rp-qr">
+          <img id="rp-qr-img" alt="Codigo QR para conectar celular" src="" />
+        </div>
+        <div class="rp-net-note" id="rp-net-note"></div>
+        <div class="rp-url" id="rp-url"></div>
         <div class="rp-slots" aria-label="Controles por celular conectados">
           <span class="rp-slot" data-slot="1">J1</span>
           <span class="rp-slot" data-slot="2">J2</span>
@@ -123,11 +194,28 @@
     document.body.appendChild(panel);
 
     badge.panel = panel;
+    badge.qrImg = panel.querySelector("#rp-qr-img");
+    badge.urlEl = panel.querySelector("#rp-url");
+    badge.modeSwitch = panel.querySelector("#rp-mode-switch");
+    badge.btnPublic = panel.querySelector("#rp-mode-public");
+    badge.btnLan = panel.querySelector("#rp-mode-lan");
+    badge.netNote = panel.querySelector("#rp-net-note");
     badge.led = panel.querySelector("#remote-led");
     badge.text = panel.querySelector("#remote-status-text");
     badge.slots = Array.from(panel.querySelectorAll(".rp-slot"));
     badge.soundBtn = panel.querySelector("#remote-sound");
     badge.collapseBtn = panel.querySelector("#remote-collapse");
+
+    badge.btnPublic.addEventListener("click", () => {
+      if (!netState.publicControl) return;
+      netState.mode = "public";
+      refreshQrDisplay();
+    });
+
+    badge.btnLan.addEventListener("click", () => {
+      netState.mode = "lan";
+      refreshQrDisplay();
+    });
 
     badge.soundBtn.addEventListener("click", () => {
       if (window.PatoAudio) window.PatoAudio.unlock();
@@ -143,6 +231,7 @@
       badge.collapseBtn.textContent = collapsed ? "QR" : "-";
     });
 
+    refreshQrDisplay();
     updatePanelStatus();
   }
 
@@ -166,7 +255,9 @@
         return;
       }
 
-      if (msg.t === "btn" && onButtonCb) {
+      if (msg.t === "server_info") {
+        applyServerInfo(msg);
+      } else if (msg.t === "btn" && onButtonCb) {
         onButtonCb(Number(msg.slot) || 1, String(msg.b), Boolean(msg.p));
       } else if (msg.t === "axis" && onAxisCb) {
         onAxisCb(Number(msg.slot) || 1, Number(msg.x) || 0, Number(msg.y) || 0);
@@ -223,15 +314,12 @@
 
   function init() {
     if (!isPhoneLike()) {
-      const roomQ = "?room=" + encodeURIComponent(ROOM);
-      const fallbackUrl = location.origin.replace(/\/$/, "") + "/control" + roomQ;
+      buildPanel();
       if (isLocalHost()) {
         fetch("/whoami")
           .then((r) => r.json())
-          .then((info) => buildPanel((info.control || fallbackUrl) + roomQ))
-          .catch(() => buildPanel(fallbackUrl));
-      } else {
-        buildPanel(fallbackUrl);
+          .then((info) => applyServerInfo(info))
+          .catch(() => {});
       }
     }
     connect();

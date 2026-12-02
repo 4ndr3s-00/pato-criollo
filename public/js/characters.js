@@ -166,7 +166,7 @@ export const CHARACTERS = [
     bodyScaleY: 1.0,
     baggyPants: true,
     hatStyle: "andres_cap_glasses",
-    grito: "TODO CALCULADO!",
+    grito: "MANO NO SE META CON FEAS",
     voicePitch: 330,
   },
 ];

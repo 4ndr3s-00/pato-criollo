@@ -1,7 +1,9 @@
+import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { Tunnel, bin as cloudflaredBin, install as installCloudflared } from "cloudflared";
 import express from "express";
 import QRCode from "qrcode";
 import { WebSocket, WebSocketServer } from "ws";
@@ -69,14 +71,33 @@ function sendJson(ws, payload) {
   }
 }
 
+async function waitForTunnelDns(url, attempts = 8) {
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const res = await fetch(`${url}/favicon.ico`, { signal: AbortSignal.timeout(2000) });
+      if (res.status === 204 || res.status === 200) return true;
+    } catch {
+      // wait before retry while trycloudflare DNS propagates
+    }
+    await new Promise((r) => setTimeout(r, 650));
+  }
+  return false;
+}
+
 /**
  * Creates the Express + WebSocket game server without binding until listen() is called.
  * @param {{ port?: number }} [options]
  */
 export function createAppServer(options = {}) {
   const app = express();
+  app.set("trust proxy", true);
   const server = http.createServer(app);
   const wss = new WebSocketServer({ noServer: true });
+
+  const tunnelState = {
+    publicOrigin: null,
+    status: options.enableTunnel ? "starting" : "disabled", // disabled | starting | ready | unavailable
+  };
 
   /** @type {Map<string, { game: WebSocket | null, pads: Map<number, WebSocket>, slotMeta: Map<number, object> }>} */
   const rooms = new Map();
@@ -104,6 +125,46 @@ export function createAppServer(options = {}) {
 
   function getOccupiedSlots(room) {
     return Array.from(room.pads.keys()).sort((a, b) => a - b);
+  }
+
+  function buildNetworkInfo(req) {
+    const addr = server.address();
+    const activePort =
+      typeof addr === "object" && addr ? addr.port : Number(options.port || process.env.PORT || 3000);
+    const ip = getLocalLanIp();
+    const hostPort = req?.headers?.host?.includes(":") ? req.headers.host.split(":")[1] : activePort;
+    const effectivePort = Number(hostPort) || activePort;
+    const lanControl = `http://${ip}:${effectivePort}/control`;
+    const publicControl = tunnelState.publicOrigin ? `${tunnelState.publicOrigin}/control` : null;
+
+    return {
+      ip,
+      port: effectivePort,
+      control: publicControl || lanControl,
+      lanControl,
+      publicControl,
+      tunnelStatus: tunnelState.status,
+    };
+  }
+
+  function broadcastServerInfoToGames() {
+    const info = buildNetworkInfo();
+    for (const room of rooms.values()) {
+      if (room.game && room.game.readyState === WebSocket.OPEN) {
+        sendJson(room.game, {
+          t: "server_info",
+          lanControl: info.lanControl,
+          publicControl: info.publicControl,
+          tunnelStatus: info.tunnelStatus,
+        });
+      }
+    }
+  }
+
+  function setPublicTunnel(origin, status) {
+    tunnelState.publicOrigin = origin ? origin.replace(/\/$/, "") : null;
+    tunnelState.status = status;
+    broadcastServerInfoToGames();
   }
 
   function broadcastPresenceToGame(room) {
@@ -162,18 +223,8 @@ export function createAppServer(options = {}) {
   });
 
   app.get("/whoami", (req, res) => {
-    const addr = server.address();
-    const activePort =
-      typeof addr === "object" && addr ? addr.port : Number(options.port || process.env.PORT || 3000);
-    const ip = getLocalLanIp();
-    const hostPort = req.headers.host?.includes(":") ? req.headers.host.split(":")[1] : activePort;
-    const effectivePort = Number(hostPort) || activePort;
     res.setHeader("Cache-Control", "no-store");
-    res.json({
-      ip,
-      port: effectivePort,
-      control: `http://${ip}:${effectivePort}/control`,
-    });
+    res.json(buildNetworkInfo(req));
   });
 
   app.get("/api/qr", async (req, res) => {
@@ -195,7 +246,7 @@ export function createAppServer(options = {}) {
       res.setHeader("Content-Type", "image/svg+xml; charset=utf-8");
       res.setHeader("Cache-Control", "no-store");
       res.send(svg);
-    } catch (err) {
+    } catch {
       res.status(500).json({ error: "No se pudo generar el codigo QR" });
     }
   });
@@ -254,13 +305,19 @@ export function createAppServer(options = {}) {
           }
           state.role = "game";
           room.game = ws;
+          const info = buildNetworkInfo();
+          sendJson(ws, {
+            t: "server_info",
+            lanControl: info.lanControl,
+            publicControl: info.publicControl,
+            tunnelStatus: info.tunnelStatus,
+          });
           broadcastPresenceToGame(room);
           broadcastPresenceToPads(room);
           return;
         }
 
         if (msg.role === "pad") {
-          // If this socket already registered as pad in this room, re-announce slot
           if (state.role === "pad" && state.slot !== null) {
             sendJson(ws, {
               t: "slot",
@@ -422,18 +479,76 @@ export function createAppServer(options = {}) {
     wss.close();
   });
 
-  return { app, server, wss, rooms };
+  return { app, server, wss, rooms, setPublicTunnel };
+}
+
+async function startPublicTunnel(port, setPublicTunnel) {
+  try {
+    if (!fs.existsSync(cloudflaredBin)) {
+      console.log("Instalando binario de cloudflared para tunel HTTPS...");
+      await installCloudflared(cloudflaredBin);
+    }
+
+    const activeTunnel = Tunnel.quick(`http://127.0.0.1:${port}`);
+    let resolvedUrl = null;
+
+    activeTunnel.on("url", async (url) => {
+      resolvedUrl = url;
+      await waitForTunnelDns(url);
+      setPublicTunnel(url, "ready");
+      console.log(`  Internet (cualquier red / datos): ${url}/control`);
+    });
+
+    activeTunnel.on("error", (err) => {
+      if (!resolvedUrl) {
+        setPublicTunnel(null, "unavailable");
+        console.warn("Tunel publico no disponible, usando red local:", err?.message || err);
+      }
+    });
+
+    activeTunnel.on("exit", () => {
+      if (!resolvedUrl) {
+        setPublicTunnel(null, "unavailable");
+      }
+    });
+
+    return activeTunnel;
+  } catch (err) {
+    setPublicTunnel(null, "unavailable");
+    console.warn("No se pudo iniciar tunel publico, usando red local:", err?.message || err);
+    return null;
+  }
 }
 
 const isEntrypoint = process.argv[1] && path.resolve(process.argv[1]) === __filename;
 if (isEntrypoint) {
   const PORT = Number(process.env.PORT || 3000);
-  const { server } = createAppServer({ port: PORT });
-  server.listen(PORT, "0.0.0.0", () => {
+  const enableTunnel = !process.env.RENDER && process.env.NO_TUNNEL !== "1";
+  const { server, setPublicTunnel } = createAppServer({ port: PORT, enableTunnel });
+  let tunnelProc = null;
+
+  server.listen(PORT, "0.0.0.0", async () => {
     const lanIp = getLocalLanIp();
     console.log(`Pato Criollo servidor activo:`);
-    console.log(`  Local:   http://localhost:${PORT}`);
-    console.log(`  Red LAN: http://${lanIp}:${PORT}`);
-    console.log(`  Control: http://${lanIp}:${PORT}/control`);
+    console.log(`  PC local: http://localhost:${PORT}`);
+    console.log(`  WiFi LAN: http://${lanIp}:${PORT}/control`);
+    if (enableTunnel) {
+      console.log(`  Abriendo tunel HTTPS publico para conectar desde cualquier red...`);
+      tunnelProc = await startPublicTunnel(PORT, setPublicTunnel);
+    }
   });
+
+  const shutdown = () => {
+    if (tunnelProc) {
+      try {
+        tunnelProc.stop();
+      } catch {
+        // ignore
+      }
+    }
+    server.close(() => process.exit(0));
+  };
+
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
 }

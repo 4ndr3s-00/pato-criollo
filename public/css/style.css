@@ -601,6 +601,47 @@ html, body {
   margin-bottom: 0;
 }
 
+#remote-panel .rp-mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 8px;
+  background: #0c0c10;
+  padding: 3px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+#remote-panel .rp-mode-btn {
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: #71717a;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 5px 4px;
+  cursor: pointer;
+}
+
+#remote-panel .rp-mode-btn.active {
+  background: #10b981;
+  color: #09090b;
+}
+
+#remote-panel .rp-mode-btn:disabled {
+  opacity: 0.4;
+  cursor: wait;
+}
+
+#remote-panel .rp-net-note {
+  margin-top: 6px;
+  text-align: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: #34d399;
+}
+
 #remote-panel .rp-qr {
   background: #ffffff;
   border-radius: 10px;
