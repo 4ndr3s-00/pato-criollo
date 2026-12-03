@@ -489,7 +489,7 @@ async function startPublicTunnel(port, setPublicTunnel) {
       await installCloudflared(cloudflaredBin);
     }
 
-    const activeTunnel = Tunnel.quick(`http://127.0.0.1:${port}`);
+    const activeTunnel = Tunnel.quick(`http://127.0.0.1:${port}`, { "--protocol": "http2" });
     let resolvedUrl = null;
 
     activeTunnel.on("url", async (url) => {
